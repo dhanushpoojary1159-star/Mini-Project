@@ -1,0 +1,240 @@
+"""
+Quantum Cancer Therapeutics Discovery - REST API Endpoints
+Provides high-performance RESTful endpoints for:
+- SMILES validation, 2D structure rendering, and physicochemical calculation
+- Classical SVM, Random Forest, and QSVM inferences
+- Table-RAG exploratory scientific question answering
+- Dataset retrieval & CSV/PDF exports
+"""
+
+from typing import List, Optional, Dict, Any
+from fastapi import APIRouter, HTTPException, Query, Response
+from pydantic import BaseModel, Field
+
+from core.chemistry import (
+    validate_smiles,
+    get_molecular_properties,
+    generate_morgan_fingerprint,
+    generate_2d_structure_base64,
+    SAMPLE_MOLECULES
+)
+from core.models import model_manager, BENCHMARK_METRICS
+from core.rag_engine import rag_engine
+from core.pdf_generator import generate_cancer_discovery_pdf
+
+router = APIRouter()
+
+
+# ----------------- Request / Response Models ----------------- #
+
+class PredictionRequest(BaseModel):
+    smiles: str = Field(..., example="CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C", description="Molecular SMILES string")
+    model: str = Field("all", example="all", description="Model choice: 'svm', 'rf', 'qsvm', or 'all'")
+    compound_name: Optional[str] = Field("Candidate Molecule", example="Bexarotene", description="Optional compound label")
+
+
+class BatchPredictionRequest(BaseModel):
+    compounds: List[PredictionRequest]
+
+
+class RAGQueryRequest(BaseModel):
+    query: str = Field(..., example="Show top active candidates with high confidence", description="Exploratory scientific query")
+
+
+class PDFExportRequest(BaseModel):
+    smiles: str
+    compound_name: Optional[str] = "Candidate Molecule"
+    model: str = "all"
+
+
+# ----------------- Endpoints ----------------- #
+
+@router.get("/")
+def get_system_status():
+    """Health check & project academic metadata."""
+    return {
+        "status": "online",
+        "project": "Quantum Enhanced Machine Learning for Accelerated Cancer Therapeutics Discovery",
+        "institution": "Canara Engineering College, Visvesvaraya Technological University (VTU)",
+        "department": "Department of Information Science and Engineering",
+        "investigators": ["Adithya Alva (Team Leader)", "Dhanush", "Jnanesh M", "Kaushal V"],
+        "guide": "Ms. Sadhana B",
+        "models_available": ["Classical SVM (96%)", "Random Forest (94%)", "Quantum SVM (QSVM 60%)"],
+        "dataset_compounds": 217
+    }
+
+
+@router.post("/api/predict")
+def predict_compound(req: PredictionRequest):
+    """
+    Validates a molecular SMILES string, calculates physicochemical properties,
+    extracts 2048-bit Morgan Fingerprints, and performs inference across selected models.
+    """
+    model_choice = req.model.lower().strip()
+    if model_choice not in ["svm", "rf", "qsvm", "all"]:
+        raise HTTPException(status_code=400, detail="Invalid model choice. Choose 'svm', 'rf', 'qsvm', or 'all'.")
+
+    # 1. Validate SMILES
+    valid, canonical_smi, mol = validate_smiles(req.smiles)
+    if not valid or mol is None:
+        raise HTTPException(status_code=400, detail=f"SMILES validation error: {canonical_smi}")
+
+    # 2. Extract properties & fingerprints
+    props = get_molecular_properties(mol)
+    fp = generate_morgan_fingerprint(mol)
+    structure_img_b64 = generate_2d_structure_base64(mol, width=320, height=280)
+
+    # 3. Model Inference
+    predictions = model_manager.predict_fingerprint(fp, model_key=model_choice)
+
+    # 4. Consensus & Storage in Table-RAG
+    stored_record = rag_engine.add_inference_record(
+        smiles=canonical_smi,
+        compound_name=req.compound_name or "Candidate Molecule",
+        props=props,
+        predictions=predictions,
+        source="REST API Inference"
+    )
+
+    return {
+        "status": "success",
+        "compound_name": req.compound_name,
+        "input_smiles": req.smiles,
+        "canonical_smiles": canonical_smi,
+        "properties": props,
+        "predictions": predictions,
+        "consensus": stored_record["consensus"],
+        "structure_2d_base64": structure_img_b64,
+        "record_id": stored_record["compound_id"],
+        "timestamp": stored_record["timestamp"]
+    }
+
+
+@router.post("/api/batch-predict")
+def batch_predict_compounds(req: BatchPredictionRequest):
+    """Screens multiple molecular compounds in a single batch request."""
+    results = []
+    for item in req.compounds:
+        valid, canonical_smi, mol = validate_smiles(item.smiles)
+        if not valid or mol is None:
+            results.append({
+                "compound_name": item.compound_name,
+                "smiles": item.smiles,
+                "status": "error",
+                "error": canonical_smi
+            })
+            continue
+
+        props = get_molecular_properties(mol)
+        fp = generate_morgan_fingerprint(mol)
+        preds = model_manager.predict_fingerprint(fp, model_key=item.model.lower())
+        rec = rag_engine.add_inference_record(
+            smiles=canonical_smi,
+            compound_name=item.compound_name or "Candidate Molecule",
+            props=props,
+            predictions=preds,
+            source="REST API Batch"
+        )
+        results.append({
+            "compound_name": item.compound_name,
+            "canonical_smiles": canonical_smi,
+            "status": "success",
+            "properties": props,
+            "predictions": preds,
+            "consensus": rec["consensus"]
+        })
+
+    return {"status": "success", "count": len(results), "results": results}
+
+
+@router.get("/api/models")
+def get_model_benchmarks():
+    """Returns standard VTU evaluation metrics for SVM, Random Forest, and QSVM."""
+    return {
+        "status": "success",
+        "target_benchmarks": BENCHMARK_METRICS,
+        "feature_representation": "2048-bit Morgan Fingerprints (RDKit radius=2)",
+        "quantum_feature_map": "4-qubit ZZ-entanglement AngleEmbedding into 16-D Hilbert Space"
+    }
+
+
+@router.post("/api/rag/query")
+def query_table_rag(req: RAGQueryRequest):
+    """Executes a Table-RAG query against the screening repository and returns evidence-grounded summary."""
+    result = rag_engine.query_rag(req.query)
+    return {
+        "status": "success",
+        "data": result
+    }
+
+
+@router.get("/api/samples")
+def get_sample_molecules():
+    """Returns library of cancer therapeutic presets and ChEMBL benchmark controls."""
+    return {
+        "status": "success",
+        "samples": SAMPLE_MOLECULES
+    }
+
+
+@router.get("/api/dataset")
+def get_dataset(page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=50)):
+    """Retrieves paginated entries from the ChEMBL anticancer dataset."""
+    df = model_manager.dataset_df
+    if df is None:
+        model_manager.initialize()
+        df = model_manager.dataset_df
+
+    total = len(df)
+    start_idx = (page - 1) * page_size
+    end_idx = start_idx + page_size
+    page_data = df.iloc[start_idx:end_idx].fillna("").to_dict(orient="records")
+
+    return {
+        "status": "success",
+        "page": page,
+        "page_size": page_size,
+        "total_records": total,
+        "records": page_data
+    }
+
+
+@router.get("/api/export/csv")
+def export_screening_csv():
+    """Exports screening history as a downloadable CSV."""
+    df = rag_engine.get_table_df()
+    csv_str = df.to_csv(index=False)
+    return Response(
+        content=csv_str,
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=cancer_screening_results.csv"}
+    )
+
+
+@router.post("/api/export/pdf")
+def export_screening_pdf(req: PDFExportRequest):
+    """Generates and downloads a VTU-standard scientific screening report in PDF format."""
+    valid, canonical_smi, mol = validate_smiles(req.smiles)
+    if not valid or mol is None:
+        raise HTTPException(status_code=400, detail="Invalid SMILES string.")
+
+    props = get_molecular_properties(mol)
+    fp = generate_morgan_fingerprint(mol)
+    preds = model_manager.predict_fingerprint(fp, model_key="all")
+
+    # Generate RAG summary for this molecule
+    rag_res = rag_engine.query_rag(f"Summary for {req.compound_name} with smiles {canonical_smi}")
+
+    pdf_bytes = generate_cancer_discovery_pdf(
+        smiles=canonical_smi,
+        compound_name=req.compound_name or "Candidate Molecule",
+        properties=props,
+        predictions=preds,
+        rag_summary=rag_res.get("summary")
+    )
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={req.compound_name or 'screening'}_report.pdf"}
+    )
