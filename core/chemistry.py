@@ -5,13 +5,25 @@ and RDKit Morgan fingerprint extraction (radius=2, 2048-bit).
 """
 
 import io
+import os
+import tempfile
 import base64
+import warnings
 from typing import Dict, Any, Tuple, Optional
 import numpy as np
-from rdkit import Chem
+
+# Configure writable cache directory for Matplotlib before any imports
+os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "matplotlib_qml")
+os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
+
+from rdkit import Chem, RDLogger
 from rdkit.Chem import Descriptors, AllChem, QED
 from rdkit.Chem.Draw import rdMolDraw2D
 from PIL import Image
+
+# Suppress minor RDKit deprecation messages
+RDLogger.DisableLog('rdApp.*')
+warnings.filterwarnings('ignore', category=UserWarning)
 
 # Library of well-known cancer therapeutics and benchmark reference molecules
 SAMPLE_MOLECULES = {

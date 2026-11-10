@@ -8,6 +8,8 @@ Implements:
 """
 
 import os
+import tempfile
+import warnings
 from typing import Dict, Any, List, Optional
 import numpy as np
 import pandas as pd
@@ -16,6 +18,11 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import MinMaxScaler
 import joblib
+
+# Suppress sklearn/runtime deprecation warnings for clean output
+warnings.filterwarnings('ignore')
+os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "matplotlib_qml")
+os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
 
 # Attempt PennyLane import for Quantum Kernel simulation
 try:
