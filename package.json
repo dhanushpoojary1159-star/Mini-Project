@@ -1,0 +1,24 @@
+{
+  "name": "quantum-cancer-discovery",
+  "version": "1.0.0",
+  "description": "Quantum Enhanced Machine Learning for Accelerated Cancer Therapeutics Discovery",
+  "main": "app.py",
+  "scripts": {
+    "start": "python -m streamlit run app.py --server.port 8501",
+    "dev": "python -m streamlit run app.py --server.port 8501",
+    "app": "python -m streamlit run app.py --server.port 8501",
+    "api": "python main_api.py",
+    "both": "start_all.bat"
+  },
+  "keywords": [
+    "quantum-computing",
+    "machine-learning",
+    "cancer-therapeutics",
+    "qsvm",
+    "streamlit",
+    "rdkit",
+    "pennylane"
+  ],
+  "author": "VTU Mini Project Team",
+  "license": "ISC"
+}

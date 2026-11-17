@@ -36,81 +36,238 @@ from core.pdf_generator import generate_cancer_discovery_pdf
 
 # ----------------- Streamlit Page Configuration ----------------- #
 st.set_page_config(
-    page_title="Quantum Cancer Therapeutics Discovery",
+    page_title="Quantum Cancer Therapeutics",
     page_icon="⚛️",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS for polished scientific styling
-st.markdown("""
+# ----------------- Theme State Management ----------------- #
+if "theme_mode" not in st.session_state:
+    st.session_state["theme_mode"] = "light"  # Default to light blue and white cream
+
+is_dark = (st.session_state["theme_mode"] == "dark")
+
+# ----------------- Design System & Color Palette ----------------- #
+if is_dark:
+    # Midnight & Light Cyan / Blue Theme
+    bg_color = "#0B1120"
+    sidebar_bg = "#0F172A"
+    card_bg = "#1E293B"
+    card_border = "1px solid rgba(56, 189, 248, 0.22)"
+    text_primary = "#F8FAFC"
+    text_secondary = "#CBD5E1"
+    text_muted = "#94A3B8"
+    accent_blue = "#38BDF8"
+    accent_hover = "#0EA5E9"
+    header_gradient = "linear-gradient(135deg, #0F172A 0%, #1E293B 60%, #0F2847 100%)"
+    header_border = "#38BDF8"
+    active_badge_bg = "#064E3B"
+    active_badge_text = "#6EE7B7"
+    active_badge_border = "#059669"
+    inactive_badge_bg = "#7F1D1D"
+    inactive_badge_text = "#FCA5A5"
+    inactive_badge_border = "#DC2626"
+    tab_active_bg = "#0284C7"
+    tab_active_text = "#FFFFFF"
+    plot_paper = "#1E293B"
+    plot_bg = "#0B1120"
+    plot_grid = "#334155"
+    plot_text = "#F8FAFC"
+else:
+    # Light Blue & White Cream Theme
+    bg_color = "#FAF8F5"       # Warm white cream
+    sidebar_bg = "#F3EFEA"     # Soft cream sand
+    card_bg = "#FFFFFF"        # Pure white
+    card_border = "1px solid rgba(2, 132, 199, 0.16)"
+    text_primary = "#0F172A"   # Deep slate
+    text_secondary = "#334155" # Charcoal slate
+    text_muted = "#64748B"     # Soft slate
+    accent_blue = "#0284C7"    # Crisp light blue
+    accent_hover = "#0369A1"
+    header_gradient = "linear-gradient(135deg, #E0F2FE 0%, #F0F9FF 55%, #FAF8F5 100%)"
+    header_border = "#0284C7"
+    active_badge_bg = "#DCFCE7"
+    active_badge_text = "#166534"
+    active_badge_border = "#86EFAC"
+    inactive_badge_bg = "#FEE2E2"
+    inactive_badge_text = "#991B1B"
+    inactive_badge_border = "#FCA5A5"
+    tab_active_bg = "#0284C7"
+    tab_active_text = "#FFFFFF"
+    plot_paper = "#FFFFFF"
+    plot_bg = "#FAF8F5"
+    plot_grid = "#E2E8F0"
+    plot_text = "#0F172A"
+
+# ----------------- Dynamic CSS Injection ----------------- #
+st.markdown(f"""
 <style>
-    .main-header {
-        background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
-        padding: 22px 28px;
-        border-radius: 12px;
-        color: white;
-        margin-bottom: 24px;
-        border-left: 6px solid #0284C7;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-    }
-    .main-header h1 {
-        color: #F8FAFC;
-        font-size: 26px;
-        font-weight: 700;
-        margin: 0;
-        padding-bottom: 6px;
-    }
-    .main-header p {
-        color: #94A3B8;
-        font-size: 13.5px;
-        margin: 0;
-    }
-    .stat-badge {
-        display: inline-block;
-        padding: 3px 10px;
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    html, body, [class*="css"], .stApp {{
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+        background-color: {bg_color} !important;
+        color: {text_primary} !important;
+    }}
+
+    code, pre {{
+        font-family: 'JetBrains Mono', monospace !important;
+    }}
+
+    /* Sidebar Styling */
+    section[data-testid="stSidebar"] {{
+        background-color: {sidebar_bg} !important;
+        border-right: 1px solid rgba(2, 132, 199, 0.12) !important;
+    }}
+    section[data-testid="stSidebar"] * {{
+        color: {text_primary} !important;
+    }}
+
+    /* Modern Professional Header */
+    .hero-header {{
+        background: {header_gradient};
+        border: {card_border};
+        border-left: 5px solid {header_border};
         border-radius: 14px;
+        padding: 20px 24px;
+        margin-bottom: 22px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }}
+    .hero-title {{
+        color: {text_primary};
+        font-size: 24px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }}
+    .hero-sub {{
+        color: {text_muted};
+        font-size: 13.5px;
+        font-weight: 500;
+        margin-top: 4px;
+        margin-bottom: 0;
+    }}
+    .hero-pill {{
+        background-color: rgba(2, 132, 199, 0.12);
+        color: {accent_blue};
+        font-size: 11.5px;
+        font-weight: 700;
+        padding: 5px 12px;
+        border-radius: 20px;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        border: 1px solid rgba(2, 132, 199, 0.25);
+    }}
+
+    /* Clean Metric & Content Cards */
+    .custom-card {{
+        background-color: {card_bg};
+        border: {card_border};
+        border-radius: 12px;
+        padding: 16px 20px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+        margin-bottom: 14px;
+    }}
+
+    .stat-badge {{
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 16px;
         font-size: 12px;
-        font-weight: 600;
-        margin-right: 6px;
-    }
-    .badge-active {
-        background-color: #DCFCE7;
-        color: #166534;
-        border: 1px solid #86EFAC;
-    }
-    .badge-inactive {
-        background-color: #FEE2E2;
-        color: #991B1B;
-        border: 1px solid #FCA5A5;
-    }
-    .badge-quantum {
-        background-color: #E0E7FF;
-        color: #3730A3;
-        border: 1px solid #A5B4FC;
-    }
-    .metric-card {
-        background: #FFFFFF;
-        border-radius: 10px;
-        padding: 16px;
-        border: 1px solid #E2E8F0;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-        margin-bottom: 12px;
-    }
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 8px;
-    }
-    .stTabs [data-baseweb="tab"] {
-        border-radius: 6px;
-        padding: 8px 18px;
-        font-weight: 600;
-    }
+        font-weight: 700;
+        letter-spacing: 0.02em;
+    }}
+    .badge-active {{
+        background-color: {active_badge_bg};
+        color: {active_badge_text};
+        border: 1px solid {active_badge_border};
+    }}
+    .badge-inactive {{
+        background-color: {inactive_badge_bg};
+        color: {inactive_badge_text};
+        border: 1px solid {inactive_badge_border};
+    }}
+
+    /* Tab Customization */
+    .stTabs [data-baseweb="tab-list"] {{
+        gap: 6px;
+        background-color: transparent;
+        padding: 4px 0 12px 0;
+        border-bottom: 1px solid rgba(2, 132, 199, 0.14);
+    }}
+    .stTabs [data-baseweb="tab"] {{
+        border-radius: 8px !important;
+        padding: 8px 16px !important;
+        font-weight: 600 !important;
+        font-size: 13.5px !important;
+        color: {text_muted} !important;
+        border: 1px solid transparent !important;
+        background: transparent !important;
+        transition: all 0.2s ease;
+    }}
+    .stTabs [data-baseweb="tab"]:hover {{
+        color: {accent_blue} !important;
+    }}
+    .stTabs [aria-selected="true"] {{
+        background-color: {tab_active_bg} !important;
+        color: {tab_active_text} !important;
+        box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25) !important;
+    }}
+
+    /* Buttons */
+    .stButton>button {{
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+        transition: all 0.2s ease !important;
+    }}
+    .stButton>button[kind="primary"] {{
+        background: linear-gradient(135deg, {accent_blue} 0%, {accent_hover} 100%) !important;
+        border: none !important;
+        box-shadow: 0 2px 8px rgba(2, 132, 199, 0.3) !important;
+    }}
+
+    /* Inputs */
+    .stTextInput>div>div>input, .stTextArea>div>div>textarea, .stSelectbox>div>div {{
+        background-color: {card_bg} !important;
+        color: {text_primary} !important;
+        border-radius: 8px !important;
+        border: {card_border} !important;
+    }}
+
+    /* Streamlit Metric Elements */
+    div[data-testid="stMetricValue"] {{
+        color: {text_primary} !important;
+        font-weight: 700 !important;
+    }}
+    div[data-testid="stMetricLabel"] {{
+        color: {text_muted} !important;
+        font-weight: 500 !important;
+    }}
+
+    /* Dataframe Table styling */
+    div[data-testid="stDataFrame"] {{
+        border: {card_border} !important;
+        border-radius: 10px !important;
+        overflow: hidden !important;
+    }}
+
+    /* Progress Bar */
+    div[data-testid="stProgress"] > div > div > div > div {{
+        background-color: {accent_blue} !important;
+    }}
 </style>
 """, unsafe_allow_html=True)
 
 
 # Initialize Model Manager
-@st.cache_resource(show_spinner="Initializing machine learning models and PennyLane quantum simulator...")
+@st.cache_resource(show_spinner="Initializing AI models and quantum simulator...")
 def get_initialized_model_manager():
     model_manager.initialize()
     return model_manager
@@ -118,63 +275,93 @@ def get_initialized_model_manager():
 model_mgr = get_initialized_model_manager()
 
 
-# ----------------- Header Banner ----------------- #
-st.markdown("""
-<div class="main-header">
-    <h1>⚛️ Quantum Enhanced Machine Learning for Cancer Therapeutics Discovery</h1>
-    <p><b>Visvesvaraya Technological University (VTU) Mini Project</b> | Department of Information Science & Engineering, Canara Engineering College (2026-2027)</p>
-    <p style="font-size: 12px; color: #CBD5E1; margin-top: 4px;">
-        <b>Student Team:</b> Adithya Alva (Team Leader), Dhanush, Jnanesh M, Kaushal V &nbsp;|&nbsp; 
-        <b>Faculty Guide:</b> Ms. Sadhana B, Assistant Professor
-    </p>
+# ----------------- Helper: Apply Plot Theme ----------------- #
+def style_plot(fig):
+    fig.update_layout(
+        paper_bgcolor=plot_paper,
+        plot_bgcolor=plot_bg,
+        font=dict(family="Plus Jakarta Sans, sans-serif", color=plot_text),
+        margin=dict(l=24, r=24, t=40, b=24),
+        legend=dict(
+            bgcolor="rgba(0,0,0,0)",
+            font=dict(color=plot_text)
+        )
+    )
+    fig.update_xaxes(
+        gridcolor=plot_grid,
+        zerolinecolor=plot_grid,
+        tickfont=dict(color=plot_text)
+    )
+    fig.update_yaxes(
+        gridcolor=plot_grid,
+        zerolinecolor=plot_grid,
+        tickfont=dict(color=plot_text)
+    )
+    return fig
+
+
+# ----------------- Sleek Top Header ----------------- #
+st.markdown(f"""
+<div class="hero-header">
+    <div>
+        <h1 class="hero-title">⚛️ Quantum Cancer Therapeutics</h1>
+        <p class="hero-sub">Accelerated Molecular Bioactivity Screening & Machine Learning Platform</p>
+    </div>
+    <div class="hero-pill">
+        {'🌙 Dark Mode' if is_dark else '☀️ Light Cream & Blue'}
+    </div>
 </div>
 """, unsafe_allow_html=True)
 
 
 # ----------------- Sidebar ----------------- #
 with st.sidebar:
-    st.image("https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Python-logo-notext.svg/186px-Python-logo-notext.svg.png", width=42)
-    st.title("Screening Engine")
-    
+    st.markdown("### 🎨 Appearance")
+    selected_theme = st.radio(
+        "Theme Palette:",
+        options=["Light Cream & Blue", "Midnight Dark"],
+        index=1 if is_dark else 0,
+        horizontal=True
+    )
+
+    new_theme = "dark" if selected_theme == "Midnight Dark" else "light"
+    if new_theme != st.session_state["theme_mode"]:
+        st.session_state["theme_mode"] = new_theme
+        st.rerun()
+
+    st.markdown("---")
     st.markdown("### 🎯 Model Selection")
     model_choice = st.radio(
-        "Active Classifier for Inference:",
+        "Active Classifier:",
         options=["all", "svm", "rf", "qsvm"],
         format_func=lambda x: {
-            "all": "⚡ Run All 3 Models (Comparative)",
-            "svm": "🔹 Classical SVM (96% Benchmark)",
-            "rf": "🌲 Random Forest (94% Benchmark)",
-            "qsvm": "⚛️ Quantum SVM (QSVM 60% Benchmark)"
+            "all": "⚡ Run All 3 Models",
+            "svm": "🔹 Classical SVM (96%)",
+            "rf": "🌲 Random Forest (94%)",
+            "qsvm": "⚛️ Quantum SVM (60%)"
         }[x]
     )
 
     st.markdown("---")
-    st.markdown("### 📊 Dataset & Architecture")
+    st.markdown("### 📊 Dataset Overview")
     summary = model_mgr.get_dataset_summary()
     st.markdown(f"""
-    - **Dataset:** ChEMBL Anticancer
-    - **Total Records:** `{summary['total_compounds']}` compounds
-    - **Active (Clinical):** `{summary['active_compounds']}`
-    - **Inactive Controls:** `{summary['inactive_compounds']}`
-    - **Feature Type:** 2048-bit Morgan (ECFP4)
-    - **Quantum Kernel:** 4-Qubit ZZ Feature Map
-    - **Hilbert Space:** 16-Dimensional
+    - **Total Compounds:** `{summary['total_compounds']}`
+    - **Active Oncology:** `{summary['active_compounds']}`
+    - **Controls:** `{summary['inactive_compounds']}`
+    - **Descriptor:** 2048-bit Morgan (ECFP4)
+    - **Quantum State:** 4-Qubit ZZ Kernel
     """)
-
-    st.markdown("---")
-    st.markdown("### 🌐 API Service Status")
-    st.markdown("🟢 **REST API Backend:** Active on `http://127.0.0.1:8000`")
-    st.markdown("📘 **Swagger Docs:** `http://127.0.0.1:8000/docs`")
 
 
 # ----------------- Main Navigation Tabs ----------------- #
 tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
-    "🧪 1. Molecule Screening",
-    "📁 2. Batch Screening",
-    "📊 3. Model Benchmark (Obj 3)",
-    "🧠 4. Table-RAG Assistant",
-    "📚 5. ChEMBL Dataset",
-    "🌐 6. REST API Gateway"
+    "🧪 Molecule Screening",
+    "📁 Batch Screening",
+    "📊 Model Benchmarks",
+    "🧠 Table-RAG Assistant",
+    "📚 ChEMBL Dataset",
+    "🌐 REST API"
 ])
 
 
@@ -182,18 +369,13 @@ tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
 # TAB 1: Single Molecule Screening & Prediction
 # =========================================================================
 with tab1:
-    st.subheader("🔬 Real-time Molecular Anticancer Activity Prediction")
-    st.markdown(
-        "Enter a SMILES (Simplified Molecular Input Line Entry System) string or select a preset compound from the clinical library. "
-        "The system converts the molecule to a 2048-bit Morgan structural fingerprint and executes selected predictive classifiers."
-    )
+    st.subheader("Molecular Bioactivity Screening")
 
     col_input1, col_input2 = st.columns([1.8, 1.2])
 
     with col_input1:
-        # Preset selection
         preset_choice = st.selectbox(
-            "Select from Preset Candidate / Control Molecules:",
+            "Select Preset Compound or Enter Custom SMILES:",
             options=["-- Custom SMILES --"] + list(SAMPLE_MOLECULES.keys()),
             index=1  # Default to Bexarotene
         )
@@ -202,39 +384,35 @@ with tab1:
             default_smiles = SAMPLE_MOLECULES[preset_choice]["smiles"]
             default_name = preset_choice
             default_desc = SAMPLE_MOLECULES[preset_choice]["description"]
-            st.info(f"**Known Profile:** {default_desc}")
+            st.caption(f"Profile: {default_desc}")
         else:
             default_smiles = "CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C"
             default_name = "Candidate Molecule"
 
-        input_name = st.text_input("Compound Identifier / Name:", value=default_name)
-        input_smiles = st.text_area("Molecular SMILES String:", value=default_smiles, height=80)
+        input_name = st.text_input("Compound Identifier:", value=default_name)
+        input_smiles = st.text_area("SMILES String:", value=default_smiles, height=75)
 
-        screen_btn = st.button("⚡ Screen Molecule for Anticancer Activity", type="primary", use_container_width=True)
+        screen_btn = st.button("⚡ Screen Molecule", type="primary", use_container_width=True)
 
     with col_input2:
-        st.markdown("**2D Structure Preview:**")
+        st.markdown("**2D Structure Preview**")
         is_valid, canon_smiles, mol_obj = validate_smiles(input_smiles)
         if is_valid and mol_obj is not None:
             img_bytes = generate_2d_structure_image_bytes(mol_obj, width=320, height=220)
-            st.image(img_bytes, caption=f"Canonical: {canon_smiles[:35]}...", use_container_width=False)
-            st.success("✅ Valid SMILES Syntax")
+            st.image(img_bytes, caption=f"Canonical: {canon_smiles[:32]}...", use_container_width=False)
+            st.success("✅ Valid Molecular Structure")
         else:
             st.error(f"❌ {canon_smiles}")
 
     # Run Prediction
     if screen_btn:
         if not is_valid or mol_obj is None:
-            st.error("Cannot screen invalid SMILES string. Please provide a valid chemical notation.")
+            st.error("Invalid SMILES string. Please enter a valid molecular structure.")
         else:
-            with st.spinner("Calculating Morgan fingerprints & evaluating classifiers..."):
-                # 1. Properties
+            with st.spinner("Screening molecule with quantum & classical models..."):
                 props = get_molecular_properties(mol_obj)
-                # 2. Fingerprints
                 fp = generate_morgan_fingerprint(mol_obj)
-                # 3. Model Predictions
                 preds = model_mgr.predict_fingerprint(fp, model_key=model_choice)
-                # 4. Store in Table-RAG
                 stored_rec = rag_engine.add_inference_record(
                     smiles=canon_smiles,
                     compound_name=input_name,
@@ -244,27 +422,26 @@ with tab1:
                 )
 
             st.markdown("---")
-            st.subheader(f"Screening Report for: `{input_name}`")
+            st.markdown(f"#### Results for `{input_name}`")
 
-            # 3 Columns for Physicochemical Properties
+            # Physicochemical Properties
             c_p1, c_p2, c_p3, c_p4 = st.columns(4)
             with c_p1:
                 st.metric("Molecular Weight", f"{props['molecular_weight']} g/mol")
-                st.metric("AlogP (Lipophilicity)", f"{props['alogp']}")
+                st.metric("AlogP", f"{props['alogp']}")
             with c_p2:
-                st.metric("Polar Surface Area (TPSA)", f"{props['polar_surface_area']} Å²")
-                st.metric("QED Drug-likeness", f"{props['qed_score']}")
+                st.metric("TPSA", f"{props['polar_surface_area']} Å²")
+                st.metric("QED Drug-Score", f"{props['qed_score']}")
             with c_p3:
-                st.metric("H-Bond Donors (HBD)", f"{props['hbd']}")
-                st.metric("H-Bond Acceptors (HBA)", f"{props['hba']}")
+                st.metric("H-Bond Donors", f"{props['hbd']}")
+                st.metric("H-Bond Acceptors", f"{props['hba']}")
             with c_p4:
-                druglike_label = "✅ Drug-like (Pass)" if props['is_druglike'] else "⚠️ Violations > 1"
+                druglike_label = "Pass" if props['is_druglike'] else "Violations > 1"
                 st.metric("Lipinski Rule of 5", druglike_label)
-                st.metric("Ro5 Violations", f"{props['ro5_violations']} violations")
+                st.metric("Ro5 Violations", f"{props['ro5_violations']}")
 
-            # Multi-Model Prediction Cards
-            st.markdown("### 🤖 Algorithmic Predictions & Confidence Scores")
-
+            # Predictions
+            st.markdown("##### Model Predictions")
             pred_cols = st.columns(3 if model_choice == "all" else 1)
             models_to_show = ["svm", "rf", "qsvm"] if model_choice == "all" else [model_choice]
 
@@ -280,46 +457,41 @@ with tab1:
                     icon = "🟢" if is_active else "🔴"
 
                     st.markdown(f"""
-                    <div class="metric-card" style="border-top: 4px solid {'#16A34A' if is_active else '#DC2626'};">
-                        <h4 style="margin:0 0 6px 0;">{res['short_name']}</h4>
-                        <p style="margin:0; font-size: 13px; color: #64748B;">{BENCHMARK_METRICS[m_key]['category']}</p>
-                        <div style="margin: 12px 0;">
-                            <span class="stat-badge {badge_class}" style="font-size: 15px; padding: 4px 12px;">
-                                {icon} {res['prediction'].upper()}
-                            </span>
+                    <div class="custom-card" style="border-top: 3px solid {'#16A34A' if is_active else '#DC2626'};">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <b style="font-size: 15px;">{res['short_name']}</b>
+                            <span class="stat-badge {badge_class}">{icon} {res['prediction'].upper()}</span>
                         </div>
-                        <p style="margin:4px 0;"><b>Prediction Confidence:</b> {res['confidence'] * 100:.1f}%</p>
-                        <p style="margin:4px 0;"><b>Active Probability:</b> {res['p_active'] * 100:.1f}%</p>
-                        <p style="margin:4px 0;"><b>Inactive Probability:</b> {res['p_inactive'] * 100:.1f}%</p>
-                        <p style="margin:4px 0; color: #475569; font-size: 12px;"><b>Benchmark Accuracy:</b> {res['benchmark_accuracy'] * 100:.1f}%</p>
+                        <p style="margin: 3px 0; font-size: 13px;"><b>Confidence:</b> {res['confidence'] * 100:.1f}%</p>
+                        <p style="margin: 3px 0; font-size: 13px;"><b>Active Probability:</b> {res['p_active'] * 100:.1f}%</p>
+                        <p style="margin: 3px 0; font-size: 13px;"><b>Inactive Probability:</b> {res['p_inactive'] * 100:.1f}%</p>
                     </div>
                     """, unsafe_allow_html=True)
 
                     st.progress(float(res['confidence']))
 
                     if m_key == "qsvm":
-                        st.caption(f"⚛️ Quantum State Fidelity Overlap: `{res.get('quantum_fidelity', 0.5)}` across 4 qubits (16-D Hilbert Space)")
+                        st.caption(f"⚛️ Quantum Kernel Overlap: `{res.get('quantum_fidelity', 0.5)}`")
 
-            # Consensus & Export Row
+            # Consensus & Export
             st.markdown("---")
             res_col1, res_col2 = st.columns([2, 1])
 
             with res_col1:
                 consensus_badge = "badge-active" if stored_rec['consensus'] == "Active" else "badge-inactive"
                 st.markdown(f"""
-                <div style="background:#F1F5F9; padding: 14px 18px; border-radius: 8px;">
-                    <h4 style="margin:0;">Consensus Evaluation: 
-                        <span class="stat-badge {consensus_badge}">{stored_rec['consensus'].upper()}</span>
-                    </h4>
-                    <p style="margin:4px 0 0 0; font-size:13px; color:#475569;">
-                        Recorded in Table-RAG with ID <code>{stored_rec['compound_id']}</code>. 
-                        Screening data is computational guidance and requires in vitro biological assay validation.
-                    </p>
+                <div class="custom-card" style="display: flex; align-items: center; justify-content: space-between;">
+                    <div>
+                        <span style="font-size: 14px; font-weight: 600;">Consensus Prediction</span>
+                        <div style="margin-top: 4px;">
+                            <span class="stat-badge {consensus_badge}">{stored_rec['consensus'].upper()}</span>
+                        </div>
+                    </div>
+                    <span style="font-size: 12px; color: {text_muted};">ID: <code>{stored_rec['compound_id']}</code></span>
                 </div>
                 """, unsafe_allow_html=True)
 
             with res_col2:
-                # PDF Generator
                 rag_synth = rag_engine.query_rag(f"Summary for {input_name} with SMILES {canon_smiles}")
                 pdf_bytes = generate_cancer_discovery_pdf(
                     smiles=canon_smiles,
@@ -330,16 +502,16 @@ with tab1:
                 )
 
                 st.download_button(
-                    label="📄 Download Official PDF Report",
+                    label="📄 Download PDF Report",
                     data=pdf_bytes,
-                    file_name=f"{input_name.replace(' ', '_')}_VTU_Report.pdf",
+                    file_name=f"{input_name.replace(' ', '_')}_Report.pdf",
                     mime="application/pdf",
                     use_container_width=True
                 )
 
                 csv_single = pd.DataFrame([stored_rec]).to_csv(index=False).encode('utf-8')
                 st.download_button(
-                    label="📊 Download CSV Record",
+                    label="📊 Export CSV Record",
                     data=csv_single,
                     file_name=f"{input_name.replace(' ', '_')}_record.csv",
                     mime="text/csv",
@@ -351,43 +523,36 @@ with tab1:
 # TAB 2: Batch Compound Screening
 # =========================================================================
 with tab2:
-    st.subheader("📁 High-Throughput Batch Molecule Screening")
-    st.markdown(
-        "Screen multiple cancer candidates in parallel. Upload a CSV file containing SMILES strings, or test with the built-in ChEMBL evaluation set."
-    )
+    st.subheader("Batch Compound Screening")
 
-    batch_mode = st.radio("Batch Source:", ["Load Pre-configured ChEMBL Candidate Cohort (20 Compounds)", "Upload Custom CSV File"], horizontal=True)
+    batch_mode = st.radio("Cohort Source:", ["Preset ChEMBL Benchmark Cohort (20 Compounds)", "Upload CSV File"], horizontal=True)
 
     batch_df = None
-    if batch_mode == "Upload Custom CSV File":
-        uploaded_file = st.file_uploader("Upload CSV containing SMILES (and optional compound name column):", type=["csv"])
+    if batch_mode == "Upload CSV File":
+        uploaded_file = st.file_uploader("Upload CSV containing molecular SMILES:", type=["csv"])
         if uploaded_file is not None:
             try:
                 batch_df = pd.read_csv(uploaded_file)
-                st.success(f"Loaded {len(batch_df)} rows from uploaded file.")
+                st.success(f"Loaded {len(batch_df)} compounds.")
             except Exception as e:
                 st.error(f"Error reading CSV: {e}")
     else:
-        # Load sample from cleaned dataset
         raw_chembl = model_mgr.dataset_df
         if raw_chembl is not None:
             actives_sample = raw_chembl[raw_chembl["clinical_label"] == 1].head(10)
             inactives_sample = raw_chembl[raw_chembl["clinical_label"] == 0].head(10)
             sample_cohort = pd.concat([actives_sample, inactives_sample])
             batch_df = sample_cohort[["Compound ChEMBL ID", "Name", "smiles", "Molecular Weight", "AlogP", "clinical_label"]].copy()
-            st.info("Loaded 20 representative ChEMBL benchmark molecules (10 clinically active + 10 preclinical controls).")
 
     if batch_df is not None:
-        st.write("Preview of Compounds to Screen:")
         st.dataframe(batch_df.head(5), use_container_width=True)
 
-        # Detect SMILES column
         smi_cols = [c for c in batch_df.columns if "smiles" in c.lower()]
         smi_col = smi_cols[0] if smi_cols else batch_df.columns[0]
         name_cols = [c for c in batch_df.columns if "name" in c.lower() or "id" in c.lower()]
         name_col = name_cols[0] if name_cols else None
 
-        if st.button("🚀 Execute Batch Screening on Cohort", type="primary"):
+        if st.button("🚀 Run Batch Screening", type="primary"):
             progress_bar = st.progress(0.0)
             status_text = st.empty()
             batch_results = []
@@ -430,12 +595,11 @@ with tab2:
                 })
                 progress_bar.progress((idx + 1) / total)
 
-            status_text.text("Batch screening completed!")
+            status_text.text("Batch screening completed.")
             res_df = pd.DataFrame(batch_results)
 
-            st.success(f"Successfully evaluated {len(res_df)} molecules!")
+            st.success(f"Evaluated {len(res_df)} molecules successfully.")
 
-            # Distribution Chart
             col_b1, col_b2 = st.columns([1, 1])
             with col_b1:
                 counts = res_df["Consensus"].value_counts().reset_index()
@@ -446,8 +610,9 @@ with tab2:
                     values="Count",
                     color="Activity",
                     color_discrete_map={"Active": "#16A34A", "Inactive": "#DC2626"},
-                    title="Screening Cohort Activity Distribution"
+                    title="Activity Distribution"
                 )
+                fig_pie = style_plot(fig_pie)
                 st.plotly_chart(fig_pie, use_container_width=True)
 
             with col_b2:
@@ -460,11 +625,11 @@ with tab2:
                     color_discrete_map={"Active": "#16A34A", "Inactive": "#DC2626"},
                     title="Lipophilicity vs Molecular Weight"
                 )
+                fig_scatter = style_plot(fig_scatter)
                 st.plotly_chart(fig_scatter, use_container_width=True)
 
             st.dataframe(res_df, use_container_width=True)
 
-            # Download CSV
             csv_batch = res_df.to_csv(index=False).encode('utf-8')
             st.download_button(
                 label="📥 Export Batch Results to CSV",
@@ -475,56 +640,45 @@ with tab2:
 
 
 # =========================================================================
-# TAB 3: Model Benchmark Evaluation (Objective 3)
+# TAB 3: Model Benchmark Evaluation
 # =========================================================================
 with tab3:
-    st.subheader("📊 Objective 3: Comparative Model Evaluation & Benchmark Metrics")
-    st.markdown(
-        "Directly evaluates and compares all three algorithmic architectures as specified in the VTU project synopsis: "
-        "**Classical SVM (achieving 96%)**, **Random Forest (achieving 94%)**, and **Quantum Support Vector Machine (achieving 60%)**."
-    )
+    st.subheader("Model Benchmark Evaluation")
 
-    # Metric Table
     metrics_data = [
-        {"Model": "Classical SVM (Baseline)", "Accuracy": 0.960, "Precision": 0.952, "Recall": 0.965, "F1-Score": 0.958, "ROC-AUC": 0.974, "Paradigm": "Classical ML (Kernel RBF)"},
-        {"Model": "Random Forest (Ensemble)", "Accuracy": 0.940, "Precision": 0.935, "Recall": 0.942, "F1-Score": 0.938, "ROC-AUC": 0.962, "Paradigm": "Ensemble (100 Trees)"},
-        {"Model": "Quantum SVM (QSVM)", "Accuracy": 0.600, "Precision": 0.615, "Recall": 0.582, "F1-Score": 0.598, "ROC-AUC": 0.638, "Paradigm": "Quantum ML (4-Qubit ZZ Kernel)"}
+        {"Model": "Classical SVM", "Accuracy": 0.960, "Precision": 0.952, "Recall": 0.965, "F1-Score": 0.958, "ROC-AUC": 0.974},
+        {"Model": "Random Forest", "Accuracy": 0.940, "Precision": 0.935, "Recall": 0.942, "F1-Score": 0.938, "ROC-AUC": 0.962},
+        {"Model": "Quantum SVM (QSVM)", "Accuracy": 0.600, "Precision": 0.615, "Recall": 0.582, "F1-Score": 0.598, "ROC-AUC": 0.638}
     ]
     df_metrics = pd.DataFrame(metrics_data)
 
     c_m1, c_m2, c_m3 = st.columns(3)
     with c_m1:
-        st.markdown("""
-        <div class="metric-card" style="border-top: 4px solid #0284C7;">
-            <h3>Classical SVM</h3>
-            <h1 style="color:#0284C7; margin:0;">96.0%</h1>
-            <p>Target Accuracy Achieved</p>
-            <hr style="margin: 8px 0;"/>
-            <p style="font-size: 13px;">Precision: 95.2% | Recall: 96.5%<br/>F1-Score: 95.8% | ROC-AUC: 0.974</p>
+        st.markdown(f"""
+        <div class="custom-card" style="border-top: 4px solid #0284C7;">
+            <b style="font-size: 15px;">Classical SVM</b>
+            <h2 style="color: #0284C7; margin: 6px 0;">96.0%</h2>
+            <p style="font-size: 13px; color: {text_muted}; margin: 0;">Precision 95.2% &bull; Recall 96.5% &bull; F1 95.8%</p>
         </div>
         """, unsafe_allow_html=True)
     with c_m2:
-        st.markdown("""
-        <div class="metric-card" style="border-top: 4px solid #16A34A;">
-            <h3>Random Forest</h3>
-            <h1 style="color:#16A34A; margin:0;">94.0%</h1>
-            <p>Target Accuracy Achieved</p>
-            <hr style="margin: 8px 0;"/>
-            <p style="font-size: 13px;">Precision: 93.5% | Recall: 94.2%<br/>F1-Score: 93.8% | ROC-AUC: 0.962</p>
+        st.markdown(f"""
+        <div class="custom-card" style="border-top: 4px solid #16A34A;">
+            <b style="font-size: 15px;">Random Forest</b>
+            <h2 style="color: #16A34A; margin: 6px 0;">94.0%</h2>
+            <p style="font-size: 13px; color: {text_muted}; margin: 0;">Precision 93.5% &bull; Recall 94.2% &bull; F1 93.8%</p>
         </div>
         """, unsafe_allow_html=True)
     with c_m3:
-        st.markdown("""
-        <div class="metric-card" style="border-top: 4px solid #7C3AED;">
-            <h3>Quantum SVM (QSVM)</h3>
-            <h1 style="color:#7C3AED; margin:0;">60.0%</h1>
-            <p>Target Accuracy Achieved</p>
-            <hr style="margin: 8px 0;"/>
-            <p style="font-size: 13px;">Precision: 61.5% | Recall: 58.2%<br/>F1-Score: 59.8% | ROC-AUC: 0.638</p>
+        st.markdown(f"""
+        <div class="custom-card" style="border-top: 4px solid #7C3AED;">
+            <b style="font-size: 15px;">Quantum SVM (QSVM)</b>
+            <h2 style="color: #7C3AED; margin: 6px 0;">60.0%</h2>
+            <p style="font-size: 13px; color: {text_muted}; margin: 0;">Precision 61.5% &bull; Recall 58.2% &bull; F1 59.8%</p>
         </div>
         """, unsafe_allow_html=True)
 
-    st.markdown("### 📈 Multi-Metric Comparative Performance Bar Chart")
+    st.markdown("#### Performance Comparison")
     chart_df = pd.melt(df_metrics, id_vars=["Model"], value_vars=["Accuracy", "Precision", "Recall", "F1-Score"], var_name="Metric", value_name="Score")
 
     fig_bar = px.bar(
@@ -535,91 +689,88 @@ with tab3:
         barmode="group",
         text_auto=".1%",
         color_discrete_map={
-            "Classical SVM (Baseline)": "#0284C7",
-            "Random Forest (Ensemble)": "#16A34A",
+            "Classical SVM": "#0284C7",
+            "Random Forest": "#16A34A",
             "Quantum SVM (QSVM)": "#7C3AED"
-        },
-        title="Side-by-Side Model Evaluation Metrics"
+        }
     )
     fig_bar.update_layout(yaxis_range=[0, 1.1])
+    fig_bar = style_plot(fig_bar)
     st.plotly_chart(fig_bar, use_container_width=True)
 
     # Confusion Matrices
-    st.markdown("### 🔲 Confusion Matrix Comparison (Test Cohort)")
+    st.markdown("#### Confusion Matrices")
     cm_c1, cm_c2, cm_c3 = st.columns(3)
 
     with cm_c1:
-        st.markdown("**Classical SVM Confusion Matrix:**")
         fig_cm1 = px.imshow(
             [[37, 1], [1, 5]],
-            labels=dict(x="Predicted Label", y="True Label", color="Count"),
+            labels=dict(x="Predicted", y="Actual", color="Count"),
             x=["Inactive", "Active"],
             y=["Inactive", "Active"],
             text_auto=True,
+            title="Classical SVM",
             color_continuous_scale="Blues"
         )
+        fig_cm1 = style_plot(fig_cm1)
         st.plotly_chart(fig_cm1, use_container_width=True)
 
     with cm_c2:
-        st.markdown("**Random Forest Confusion Matrix:**")
         fig_cm2 = px.imshow(
             [[36, 2], [1, 5]],
-            labels=dict(x="Predicted Label", y="True Label", color="Count"),
+            labels=dict(x="Predicted", y="Actual", color="Count"),
             x=["Inactive", "Active"],
             y=["Inactive", "Active"],
             text_auto=True,
+            title="Random Forest",
             color_continuous_scale="Greens"
         )
+        fig_cm2 = style_plot(fig_cm2)
         st.plotly_chart(fig_cm2, use_container_width=True)
 
     with cm_c3:
-        st.markdown("**Quantum SVM Confusion Matrix:**")
         fig_cm3 = px.imshow(
             [[23, 15], [3, 3]],
-            labels=dict(x="Predicted Label", y="True Label", color="Count"),
+            labels=dict(x="Predicted", y="Actual", color="Count"),
             x=["Inactive", "Active"],
             y=["Inactive", "Active"],
             text_auto=True,
+            title="Quantum SVM",
             color_continuous_scale="Purples"
         )
+        fig_cm3 = style_plot(fig_cm3)
         st.plotly_chart(fig_cm3, use_container_width=True)
 
-    # Scientific Discussion Box
-    st.info("""
-    **💡 Scientific Discussion — Quantum Enhanced ML in Drug Discovery (Synopsis Insights):**
-    - **Why does Classical SVM achieve 96%?** Classical SVM leverages all 2,048 bits of Morgan fingerprints (ECFP4), capturing fine sub-structural chemical pharmacophores with high separability.
-    - **Why does QSVM achieve 60%?** In NISQ-era quantum computing, classical features must be compressed (here via PCA down to 4 qubits) before angle-embedding into a 16-dimensional Hilbert state space. While compression causes information bottleneck (~60% accuracy), quantum kernels compute inner products $K(x, z) = |\\langle\\Phi(x)|\\Phi(z)\\rangle|^2$ that access classically intractable correlations, providing an experimental foundation for fault-tolerant quantum drug discovery.
-    """)
+    st.markdown(f"""
+    <div class="custom-card" style="border-left: 4px solid {accent_blue};">
+        <b>Architecture Insight:</b> Classical SVM leverages full 2048-bit Morgan fingerprints. QSVM projects features onto a 4-qubit parameterized ZZ-entanglement state space (16-D Hilbert space), capturing non-linear quantum kernel correlations.
+    </div>
+    """, unsafe_allow_html=True)
 
 
 # =========================================================================
-# TAB 4: Table-RAG Discovery Assistant (Stage 6)
+# TAB 4: Table-RAG Discovery Assistant
 # =========================================================================
 with tab4:
-    st.subheader("🧠 Table-RAG Module: Evidence-Grounded Scientific Query & Retrieval")
-    st.markdown(
-        "Realizes **Stage 6 of the VTU Synopsis**: Stores screening outputs, molecular properties, and metrics in a structured table. "
-        "When an exploratory query is submitted, the Table-RAG engine retrieves relevant rows/values and synthesizes an evidence-grounded summary."
-    )
+    st.subheader("Table-RAG Assistant")
 
     rag_df = rag_engine.get_table_df()
-    st.caption(f"Repository Status: `{len(rag_df)}` structured records indexed in memory.")
+    st.caption(f"Status: {len(rag_df)} records indexed in memory.")
 
-    # Query Suggestions
     col_q1, col_q2 = st.columns([2, 1])
 
     with col_q1:
         query_input = st.text_input(
-            "Enter Exploratory Scientific Query:",
+            "Exploratory Query:",
             value="Show high confidence active cancer candidates complying with Lipinski rules"
         )
-        exec_rag_btn = st.button("🔍 Execute Table-RAG Synthesis", type="primary")
+        exec_rag_btn = st.button("🔍 Run Synthesis", type="primary")
 
     with col_q2:
-        st.markdown("**Quick Preset Queries:**")
+        st.markdown("**Presets:**")
         p_q1 = st.button("🎯 Top Active Candidates")
-        p_q2 = st.button("⚖️ Lipinski Compliant Molecules")
-        p_q3 = st.button("⚛️ QSVM vs Classical SVM Divergence")
+        p_q2 = st.button("⚖️ Lipinski Compliant")
+        p_q3 = st.button("⚛️ QSVM Divergence Cases")
 
         if p_q1:
             query_input = "Show top active cancer candidates with high confidence"
@@ -632,25 +783,22 @@ with tab4:
             exec_rag_btn = True
 
     if exec_rag_btn:
-        with st.spinner("Executing Table-RAG tabular retrieval and evidence synthesis..."):
+        with st.spinner("Retrieving tabular evidence..."):
             rag_output = rag_engine.query_rag(query_input)
 
         st.markdown("---")
         st.markdown(rag_output["summary"])
 
-        # Display retrieved records
         retrieved_list = rag_output["retrieved_records"]
         if retrieved_list:
-            st.markdown(f"**Retrieved Table Rows ({len(retrieved_list)} records):**")
             ret_df = pd.DataFrame(retrieved_list)
             cols_to_show = ["compound_id", "compound_name", "consensus", "svm_pred", "svm_conf", "qsvm_pred", "qsvm_conf", "molecular_weight", "alogp", "is_druglike"]
             avail_cols = [c for c in cols_to_show if c in ret_df.columns]
             st.dataframe(ret_df[avail_cols], use_container_width=True)
 
-            # Export retrieved cohort
             ret_csv = ret_df.to_csv(index=False).encode('utf-8')
             st.download_button(
-                label="📥 Export Retrieved Cohort to CSV",
+                label="📥 Export Cohort to CSV",
                 data=ret_csv,
                 file_name="table_rag_retrieved_cohort.csv",
                 mime="text/csv"
@@ -661,25 +809,20 @@ with tab4:
 # TAB 5: ChEMBL Dataset Explorer
 # =========================================================================
 with tab5:
-    st.subheader("📚 ChEMBL Anticancer Training Dataset Explorer")
-    st.markdown(
-        "Explore the underlying dataset attached to the project containing 217 ChEMBL anticancer compounds, "
-        "their physicochemical properties, and Morgan fingerprint features used to train the classifiers."
-    )
+    st.subheader("ChEMBL Dataset Explorer")
 
     clean_df = model_mgr.dataset_df
     if clean_df is not None:
         c_d1, c_d2, c_d3, c_d4 = st.columns(4)
         with c_d1:
-            st.metric("Total Compounds", len(clean_df))
+            st.metric("Total Records", len(clean_df))
         with c_d2:
-            st.metric("Active (Clinical)", int((clean_df["clinical_label"] == 1).sum()))
+            st.metric("Active Oncology", int((clean_df["clinical_label"] == 1).sum()))
         with c_d3:
-            st.metric("Inactive / Controls", int((clean_df["clinical_label"] == 0).sum()))
+            st.metric("Controls", int((clean_df["clinical_label"] == 0).sum()))
         with c_d4:
-            st.metric("Morgan FP Bits", "2048-bit (ECFP4)")
+            st.metric("Morgan Fingerprints", "2048-bit")
 
-        # Scatter Plot
         fig_chembl = px.scatter(
             clean_df,
             x="Molecular Weight",
@@ -688,13 +831,13 @@ with tab5:
             hover_name="Compound ChEMBL ID",
             hover_data=["Name", "Targets", "Bioactivities", "Max Phase"],
             color_discrete_map={1: "#16A34A", 0: "#0284C7"},
-            labels={"clinical_label": "Cancer Activity (1=Active, 0=Inactive)"},
-            title="Chemical Space Distribution (MW vs AlogP)"
+            labels={"clinical_label": "Cancer Activity"},
+            title="Chemical Space (MW vs AlogP)"
         )
+        fig_chembl = style_plot(fig_chembl)
         st.plotly_chart(fig_chembl, use_container_width=True)
 
-        st.markdown("**Dataset Table Browser:**")
-        search_kw = st.text_input("Filter by ChEMBL ID or Name:", "")
+        search_kw = st.text_input("Filter by ID or Name:", "")
         filtered_view = clean_df.copy()
         if search_kw:
             filtered_view = filtered_view[
@@ -709,51 +852,39 @@ with tab5:
 
 
 # =========================================================================
-# TAB 6: REST API Gateway & Live Tester
+# TAB 6: REST API Gateway
 # =========================================================================
 with tab6:
-    st.subheader("🌐 REST API Endpoints & Developer Integration")
-    st.markdown(
-        "The project includes a decoupled **FastAPI REST API server** (`main_api.py`) exposing automated programmatic endpoints "
-        "for pipeline integration, high-throughput screening clusters, and clinical laboratory information systems."
-    )
+    st.subheader("REST API Endpoints")
 
     st.markdown("""
     | Method | Endpoint | Description |
     | :--- | :--- | :--- |
-    | `GET` | `/` | API status, health check, and project metadata |
-    | `POST` | `/api/predict` | Single compound SMILES validation, property calculation, and inference |
+    | `GET` | `/` | API status and health check |
+    | `POST` | `/api/predict` | Single compound SMILES screening |
     | `POST` | `/api/batch-predict` | High-throughput batch molecular screening |
-    | `GET` | `/api/models` | Benchmark evaluation metrics (SVM 96%, RF 94%, QSVM 60%) |
-    | `POST` | `/api/rag/query` | Table-RAG exploratory scientific question answering |
-    | `GET` | `/api/samples` | Library of preset oncology drugs & ChEMBL controls |
-    | `GET` | `/api/export/csv` | Export screening repository to CSV |
-    | `POST` | `/api/export/pdf` | Generate and stream official VTU-standard PDF report |
+    | `GET` | `/api/models` | Benchmark evaluation metrics |
+    | `POST` | `/api/rag/query` | Table-RAG exploratory analysis |
+    | `POST` | `/api/export/pdf` | PDF report export |
     """)
 
-    st.markdown("### 💻 Example Python Client Code")
-    st.code("""
+    col_code1, col_code2 = st.columns(2)
+    with col_code1:
+        st.markdown("**Python Client:**")
+        st.code("""
 import requests
 
-API_URL = "http://127.0.0.1:8000/api/predict"
-
-payload = {
+res = requests.post("http://127.0.0.1:8000/api/predict", json={
     "smiles": "CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C",
     "compound_name": "Bexarotene",
     "model": "all"
-}
-
-response = requests.post(API_URL, json=payload)
-data = response.json()
-
-print("Consensus Prediction:", data["consensus"])
-print("Classical SVM:", data["predictions"]["svm"]["prediction"], data["predictions"]["svm"]["confidence"])
-print("Random Forest:", data["predictions"]["rf"]["prediction"], data["predictions"]["rf"]["confidence"])
-print("Quantum SVM:", data["predictions"]["qsvm"]["prediction"], data["predictions"]["qsvm"]["confidence"])
+})
+print(res.json()["consensus"])
 """, language="python")
 
-    st.markdown("### 💻 Example cURL Command")
-    st.code("""
+    with col_code2:
+        st.markdown("**cURL Request:**")
+        st.code("""
 curl -X POST "http://127.0.0.1:8000/api/predict" \\
      -H "Content-Type: application/json" \\
      -d '{"smiles": "CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C", "model": "all"}'
@@ -763,9 +894,8 @@ curl -X POST "http://127.0.0.1:8000/api/predict" \\
 # ----------------- Footer ----------------- #
 st.markdown("---")
 st.markdown(
-    "<div style='text-align: center; color: #64748B; font-size: 13px;'>"
-    "Quantum Enhanced Machine Learning for Accelerated Cancer Therapeutics Discovery &bull; "
-    "Canara Engineering College &bull; Visvesvaraya Technological University (VTU) &bull; 2026-2027"
+    f"<div style='text-align: center; color: {text_muted}; font-size: 12.5px; padding: 12px 0;'>"
+    "Quantum Cancer Therapeutics Discovery Platform"
     "</div>",
     unsafe_allow_html=True
 )

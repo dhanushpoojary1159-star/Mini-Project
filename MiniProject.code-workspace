@@ -1,0 +1,18 @@
+{
+    "folders": [
+        {
+            "name": "Quantum Cancer Therapeutics Discovery (Mini Project)",
+            "path": "."
+        }
+    ],
+    "settings": {
+        "python.defaultInterpreterPath": "python",
+        "terminal.integrated.defaultProfile.windows": "Command Prompt"
+    },
+    "extensions": {
+        "recommendations": [
+            "ms-python.python",
+            "ms-python.debugpy"
+        ]
+    }
+}
