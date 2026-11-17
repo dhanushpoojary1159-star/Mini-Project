@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from core.chemistry import (
     validate_smiles,
+    verify_molecule_and_smiles,
     get_molecular_properties,
     generate_morgan_fingerprint,
     generate_2d_structure_base64,
@@ -30,7 +31,7 @@ router = APIRouter()
 class PredictionRequest(BaseModel):
     smiles: str = Field(..., example="CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C", description="Molecular SMILES string")
     model: str = Field("all", example="all", description="Model choice: 'svm', 'rf', 'qsvm', or 'all'")
-    compound_name: Optional[str] = Field("Candidate Molecule", example="Bexarotene", description="Optional compound label")
+    compound_name: str = Field(..., example="Bexarotene", description="Recognized molecule name")
 
 
 class BatchPredictionRequest(BaseModel):
@@ -43,7 +44,7 @@ class RAGQueryRequest(BaseModel):
 
 class PDFExportRequest(BaseModel):
     smiles: str
-    compound_name: Optional[str] = "Candidate Molecule"
+    compound_name: str
     model: str = "all"
 
 
@@ -67,17 +68,22 @@ def get_system_status():
 @router.post("/api/predict")
 def predict_compound(req: PredictionRequest):
     """
-    Validates a molecular SMILES string, calculates physicochemical properties,
-    extracts 2048-bit Morgan Fingerprints, and performs inference across selected models.
+    Strictly verifies that BOTH the molecule name and the SMILES string are chemically valid
+    and correspond to each other, then calculates properties and predicts cancer activity.
     """
     model_choice = req.model.lower().strip()
     if model_choice not in ["svm", "rf", "qsvm", "all"]:
         raise HTTPException(status_code=400, detail="Invalid model choice. Choose 'svm', 'rf', 'qsvm', or 'all'.")
 
-    # 1. Validate SMILES
-    valid, canonical_smi, mol = validate_smiles(req.smiles)
-    if not valid or mol is None:
-        raise HTTPException(status_code=400, detail=f"SMILES validation error: {canonical_smi}")
+    # 1. Strict Molecule Name and SMILES cross-verification
+    is_verified, verification_msg, mol, details = verify_molecule_and_smiles(
+        req.compound_name,
+        req.smiles
+    )
+    if not is_verified or mol is None:
+        raise HTTPException(status_code=400, detail=verification_msg)
+
+    canonical_smi = details.get("canonical_smiles", req.smiles)
 
     # 2. Extract properties & fingerprints
     props = get_molecular_properties(mol)
@@ -90,17 +96,22 @@ def predict_compound(req: PredictionRequest):
     # 4. Consensus & Storage in Table-RAG
     stored_record = rag_engine.add_inference_record(
         smiles=canonical_smi,
-        compound_name=req.compound_name or "Candidate Molecule",
+        compound_name=req.compound_name.strip(),
         props=props,
         predictions=predictions,
         source="REST API Inference"
     )
 
+    is_active = (stored_record["consensus"] == "Active")
+    cancer_verdict = "ACTIVE AGAINST CANCER" if is_active else "INACTIVE AGAINST CANCER"
+
     return {
         "status": "success",
-        "compound_name": req.compound_name,
+        "compound_name": req.compound_name.strip(),
         "input_smiles": req.smiles,
         "canonical_smiles": canonical_smi,
+        "verification": verification_msg,
+        "overall_cancer_activity_result": cancer_verdict,
         "properties": props,
         "predictions": predictions,
         "consensus": stored_record["consensus"],
@@ -214,10 +225,11 @@ def export_screening_csv():
 @router.post("/api/export/pdf")
 def export_screening_pdf(req: PDFExportRequest):
     """Generates and downloads a VTU-standard scientific screening report in PDF format."""
-    valid, canonical_smi, mol = validate_smiles(req.smiles)
-    if not valid or mol is None:
-        raise HTTPException(status_code=400, detail="Invalid SMILES string.")
+    is_verified, msg, mol, details = verify_molecule_and_smiles(req.compound_name, req.smiles)
+    if not is_verified or mol is None:
+        raise HTTPException(status_code=400, detail=msg)
 
+    canonical_smi = details.get("canonical_smiles", req.smiles)
     props = get_molecular_properties(mol)
     fp = generate_morgan_fingerprint(mol)
     preds = model_manager.predict_fingerprint(fp, model_key="all")
@@ -227,7 +239,7 @@ def export_screening_pdf(req: PDFExportRequest):
 
     pdf_bytes = generate_cancer_discovery_pdf(
         smiles=canonical_smi,
-        compound_name=req.compound_name or "Candidate Molecule",
+        compound_name=req.compound_name.strip(),
         properties=props,
         predictions=preds,
         rag_summary=rag_res.get("summary")

@@ -119,7 +119,34 @@ def generate_cancer_discovery_pdf(
     elements.append(Spacer(1, 8))
     elements.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#0284C7'), spaceBefore=2, spaceAfter=8))
 
-    # 2. Compound Specification Section
+    # 2. Overall Cancer Verdict Box
+    active_count = sum(1 for m in ["svm", "rf", "qsvm"] if predictions.get(m, {}).get("prediction") == "Active")
+    total_m = sum(1 for m in ["svm", "rf", "qsvm"] if m in predictions)
+    is_active = (active_count >= 2 or (total_m == 1 and active_count == 1))
+    verdict_title = "OVERALL RESULT: ACTIVE AGAINST CANCER" if is_active else "OVERALL RESULT: INACTIVE AGAINST CANCER"
+    verdict_bg = colors.HexColor('#DCFCE7') if is_active else colors.HexColor('#FEE2E2')
+    verdict_border = colors.HexColor('#16A34A') if is_active else colors.HexColor('#DC2626')
+    verdict_text_color = '#166534' if is_active else '#991B1B'
+
+    verdict_p = Paragraph(
+        f"<font size='13' color='{verdict_text_color}'><b>{verdict_title}</b></font><br/>"
+        f"<font size='9' color='#334155'>Based on computational machine learning and quantum kernel models, "
+        f"<b>{compound_name}</b> is predicted to be <b>{'ACTIVE' if is_active else 'INACTIVE'}</b> against cancer.</font>",
+        styles['Normal']
+    )
+    verdict_box = Table([[verdict_p]], colWidths=[7.3 * inch])
+    verdict_box.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), verdict_bg),
+        ('BOX', (0, 0), (-1, -1), 1.5, verdict_border),
+        ('TOPPADDING', (0, 0), (-1, -1), 8),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('LEFTPADDING', (0, 0), (-1, -1), 12),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 12),
+    ]))
+    elements.append(verdict_box)
+    elements.append(Spacer(1, 10))
+
+    # 3. Compound Specification Section
     elements.append(Paragraph("1. Molecule Identification & 2D Chemical Structure", h2_style))
 
     # Generate 2D image

@@ -1,6 +1,7 @@
 """
 Quantum Cancer Therapeutics Discovery - Chemistry & Molecular Processing Module
-Handles SMILES validation, 2D structure rendering, physicochemical property calculation,
+Handles SMILES validation, molecule name verification against chemical structure,
+2D structure rendering, physicochemical property calculation,
 and RDKit Morgan fingerprint extraction (radius=2, 2048-bit).
 """
 
@@ -8,6 +9,9 @@ import io
 import os
 import tempfile
 import base64
+import json
+import urllib.request
+import urllib.parse
 import warnings
 from typing import Dict, Any, Tuple, Optional
 import numpy as np
@@ -17,7 +21,7 @@ os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "matplotlib_qml
 os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
 
 from rdkit import Chem, RDLogger
-from rdkit.Chem import Descriptors, AllChem, QED
+from rdkit.Chem import Descriptors, AllChem, QED, DataStructs
 from rdkit.Chem.Draw import rdMolDraw2D
 from PIL import Image
 
@@ -25,80 +29,205 @@ from PIL import Image
 RDLogger.DisableLog('rdApp.*')
 warnings.filterwarnings('ignore', category=UserWarning)
 
-# Library of well-known cancer therapeutics and benchmark reference molecules
+DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
+CLEANED_CSV_PATH = os.path.join(DATA_DIR, "cleaned_dataset.csv")
+
+# Curated reference library for quick preset selection
 SAMPLE_MOLECULES = {
-    "Bexarotene (CHEMBL1023)": {
+    "Bexarotene": {
         "smiles": "CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C",
         "description": "Antineoplastic retinoid approved for cutaneous T-cell lymphoma (ChEMBL Phase 4).",
         "indication": "Cutaneous T-cell Lymphoma",
         "clinical_phase": 4,
-        "true_activity": "Active (Dataset Active)"
+        "true_activity": "Active"
     },
-    "Diacerein (CHEMBL41286)": {
-        "smiles": "CC(=O)Oc1cccc2c1C(=O)c1c(OC(C)=O)cc(C(=O)O)cc1C2=O",
-        "description": "Anthraquinone derivative in clinical evaluation for antineoplastic/IL-1 inhibition.",
-        "indication": "Anti-inflammatory & Oncology Phase 3",
-        "clinical_phase": 3,
-        "true_activity": "Active (Dataset Active)"
-    },
-    "Gefitinib (Iressa)": {
+    "Gefitinib": {
         "smiles": "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1",
         "description": "EGFR tyrosine kinase inhibitor indicated for non-small cell lung cancer.",
         "indication": "Non-Small Cell Lung Cancer",
         "clinical_phase": 4,
-        "true_activity": "Active (FDA Approved)"
+        "true_activity": "Active"
     },
-    "Imatinib (Gleevec)": {
+    "Imatinib": {
         "smiles": "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1",
-        "description": "BCR-ABL and c-Kit inhibitor revolutionized chronic myelogenous leukemia (CML).",
+        "description": "BCR-ABL and c-Kit inhibitor for chronic myelogenous leukemia (CML).",
         "indication": "Chronic Myelogenous Leukemia (CML)",
         "clinical_phase": 4,
-        "true_activity": "Active (FDA Approved)"
+        "true_activity": "Active"
     },
-    "Erlotinib (Tarceva)": {
+    "Erlotinib": {
         "smiles": "COCCOc1cc2ncnc(Nc3cccc(C#C)c3)c2cc1OCCOC",
         "description": "EGFR inhibitor approved for non-small cell lung and pancreatic cancer.",
         "indication": "Lung & Pancreatic Cancer",
         "clinical_phase": 4,
-        "true_activity": "Active (FDA Approved)"
+        "true_activity": "Active"
     },
-    "Fluorouracil (5-FU)": {
+    "Fluorouracil": {
         "smiles": "O=C1NC=C(F)C(=O)N1",
         "description": "Antimetabolite fluoropyrimidine inhibiting thymidylate synthase.",
         "indication": "Colorectal & Breast Cancer",
         "clinical_phase": 4,
-        "true_activity": "Active (FDA Approved)"
+        "true_activity": "Active"
     },
-    "CHEMBL42035 (ChEMBL Control)": {
+    "Diacerein": {
+        "smiles": "CC(=O)Oc1cccc2c1C(=O)c1c(OC(C)=O)cc(C(=O)O)cc1C2=O",
+        "description": "Anthraquinone derivative in clinical evaluation for antineoplastic/IL-1 inhibition.",
+        "indication": "Anti-inflammatory & Oncology Phase 3",
+        "clinical_phase": 3,
+        "true_activity": "Active"
+    },
+    "CHEMBL42035": {
         "smiles": "CC1(C)COC(c2ccc(C(=O)O)cc2)(C(C)(C)C)OC1",
         "description": "Preclinical screening compound from ChEMBL anticancer evaluation dataset.",
         "indication": "Preclinical Assay Compound",
         "clinical_phase": 0,
-        "true_activity": "Inactive (Dataset Inactive)"
+        "true_activity": "Inactive"
     },
-    "CHEMBL22036 (ChEMBL Control)": {
+    "CHEMBL22036": {
         "smiles": "Cc1ccc(S(=O)(=O)N2CCN(C(=O)c3ccccc3)CC2)cc1",
         "description": "ChEMBL bioassay compound identified as inactive in cancer clinical validation.",
         "indication": "Inactive Benchmark Control",
         "clinical_phase": 0,
-        "true_activity": "Inactive (Dataset Inactive)"
+        "true_activity": "Inactive"
     }
 }
 
+# Comprehensive chemical registry of recognized oncology, pharmaceutical, and control compounds
+KNOWN_MOLECULES_REGISTRY: Dict[str, str] = {
+    # Oncology Drugs & Synonyms
+    "bexarotene": "CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C",
+    "targretin": "CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C",
+    "chembl1023": "CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C",
+    "gefitinib": "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1",
+    "iressa": "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1",
+    "chembl269": "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1",
+    "imatinib": "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1",
+    "gleevec": "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1",
+    "glivec": "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1",
+    "chembl941": "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1",
+    "erlotinib": "COCCOc1cc2ncnc(Nc3cccc(C#C)c3)c2cc1OCCOC",
+    "tarceva": "COCCOc1cc2ncnc(Nc3cccc(C#C)c3)c2cc1OCCOC",
+    "chembl545": "COCCOc1cc2ncnc(Nc3cccc(C#C)c3)c2cc1OCCOC",
+    "lapatinib": "CS(=O)(=O)CCNCc1ccc(-c2ccc3ncnc(Nc4ccc(OCc5cccc(F)c5)c(Cl)c4)c3c2)o1",
+    "tykerb": "CS(=O)(=O)CCNCc1ccc(-c2ccc3ncnc(Nc4ccc(OCc5cccc(F)c5)c(Cl)c4)c3c2)o1",
+    "chembl554": "CS(=O)(=O)CCNCc1ccc(-c2ccc3ncnc(Nc4ccc(OCc5cccc(F)c5)c(Cl)c4)c3c2)o1",
+    "fluorouracil": "O=C1NC=C(F)C(=O)N1",
+    "5-fluorouracil": "O=C1NC=C(F)C(=O)N1",
+    "5-fu": "O=C1NC=C(F)C(=O)N1",
+    "efudex": "O=C1NC=C(F)C(=O)N1",
+    "chembl185": "O=C1NC=C(F)C(=O)N1",
+    "diacerein": "CC(=O)Oc1cccc2c1C(=O)c1c(OC(C)=O)cc(C(=O)O)cc1C2=O",
+    "artrodar": "CC(=O)Oc1cccc2c1C(=O)c1c(OC(C)=O)cc(C(=O)O)cc1C2=O",
+    "chembl41286": "CC(=O)Oc1cccc2c1C(=O)c1c(OC(C)=O)cc(C(=O)O)cc1C2=O",
+    "doxorubicin": "COc1cccc2C(=O)c3c(O)c4C(O)(C(=O)CO)CC(O)(C(=O)c4c(O)c3C(=O)c12)C",
+    "adriamycin": "COc1cccc2C(=O)c3c(O)c4C(O)(C(=O)CO)CC(O)(C(=O)c4c(O)c3C(=O)c12)C",
+    "chembl53463": "COc1cccc2C(=O)c3c(O)c4C(O)(C(=O)CO)CC(O)(C(=O)c4c(O)c3C(=O)c12)C",
+    "paclitaxel": "CC(=O)O[C@H]1C(=O)[C@@]2(C)[C@H](O)C[C@H]3OC[C@]3(OC(C)=O)[C@H]2[C@H](OC(=O)c4ccccc4)[C@]5(O)C[C@@H](OC(=O)[C@H](O)[C@@H](NC(=O)c6ccccc6)c7ccccc7)C(=C1C5(C)C)C",
+    "taxol": "CC(=O)O[C@H]1C(=O)[C@@]2(C)[C@H](O)C[C@H]3OC[C@]3(OC(C)=O)[C@H]2[C@H](OC(=O)c4ccccc4)[C@]5(O)C[C@@H](OC(=O)[C@H](O)[C@@H](NC(=O)c6ccccc6)c7ccccc7)C(=C1C5(C)C)C",
+    "chembl428647": "CC(=O)O[C@H]1C(=O)[C@@]2(C)[C@H](O)C[C@H]3OC[C@]3(OC(C)=O)[C@H]2[C@H](OC(=O)c4ccccc4)[C@]5(O)C[C@@H](OC(=O)[C@H](O)[C@@H](NC(=O)c6ccccc6)c7ccccc7)C(=C1C5(C)C)C",
+    "cisplatin": "N.N.Cl[Pt]Cl",
+    "platinol": "N.N.Cl[Pt]Cl",
+    "chembl11359": "N.N.Cl[Pt]Cl",
+    "carboplatin": "N.N.O=C1OC(C)(C)CC1=O",
+    "chembl1351": "N.N.O=C1OC(C)(C)CC1=O",
+    "oxaliplatin": "O=C1OC2(CCCCC2)OC1=O",
+    "chembl1425": "O=C1OC2(CCCCC2)OC1=O",
+    "methotrexate": "CN(Cc1cnc2nc(N)nc(N)c2n1)c1ccc(C(=O)N[C@@H](CCC(=O)O)C(=O)O)cc1",
+    "chembl351": "CN(Cc1cnc2nc(N)nc(N)c2n1)c1ccc(C(=O)N[C@@H](CCC(=O)O)C(=O)O)cc1",
+    "tamoxifen": "CC/C(=C(/c1ccccc1)c2ccc(OCCN(C)C)cc2)c3ccccc3",
+    "chembl83": "CC/C(=C(/c1ccccc1)c2ccc(OCCN(C)C)cc2)c3ccccc3",
+    "cyclophosphamide": "O=P1(NCCCO1)N(CCCl)CCCl",
+    "chembl88": "O=P1(NCCCO1)N(CCCl)CCCl",
+    "sorafenib": "CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)cc2)ccn1",
+    "nexavar": "CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)cc2)ccn1",
+    "chembl1336": "CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)cc2)ccn1",
+    "sunitinib": "CCN(CC)CCNC(=O)c1c(C)[nH]c(/C=C2\\C(=O)Nc3ccc(F)cc32)c1C",
+    "sutent": "CCN(CC)CCNC(=O)c1c(C)[nH]c(/C=C2\\C(=O)Nc3ccc(F)cc32)c1C",
+    "chembl1039": "CCN(CC)CCNC(=O)c1c(C)[nH]c(/C=C2\\C(=O)Nc3ccc(F)cc32)c1C",
+    "dasatinib": "Cc1cccc(Cl)c1Nc1nc(N2CCN(CCO)CC2)cc(n1)C(=O)Nc3sc(C)nc3Cl",
+    "chembl1421": "Cc1cccc(Cl)c1Nc1nc(N2CCN(CCO)CC2)cc(n1)C(=O)Nc3sc(C)nc3Cl",
+    "temozolomide": "Cn1c(=O)n2c(=O)c3nnnc3n2c1=O",
+    "chembl1475": "Cn1c(=O)n2c(=O)c3nnnc3n2c1=O",
+    "palbociclib": "CC(=O)c1c(C)[nH]c2nc(Nc3ccc(N4CCNCC4)cn3)ncc12",
+    "ibrance": "CC(=O)c1c(C)[nH]c2nc(Nc3ccc(N4CCNCC4)cn3)ncc12",
+    "chembl180022": "CC(=O)c1c(C)[nH]c2nc(Nc3ccc(N4CCNCC4)cn3)ncc12",
+
+    # Dataset Inactive Controls & Common Chemicals
+    "chembl42035": "CC1(C)COC(c2ccc(C(=O)O)cc2)(C(C)(C)C)OC1",
+    "chembl22036": "Cc1ccc(S(=O)(=O)N2CCN(C(=O)c3ccccc3)CC2)cc1",
+    "chembl22063": "CC1=C(C)OC(=O)C1=O",
+    "aspirin": "CC(=O)Oc1ccccc1C(=O)O",
+    "acetylsalicylic acid": "CC(=O)Oc1ccccc1C(=O)O",
+    "chembl25": "CC(=O)Oc1ccccc1C(=O)O",
+    "paracetamol": "CC(=O)Nc1ccc(O)cc1",
+    "acetaminophen": "CC(=O)Nc1ccc(O)cc1",
+    "chembl112": "CC(=O)Nc1ccc(O)cc1",
+    "caffeine": "Cn1c(=O)c2c(ncn2C)n(C)c1=O",
+    "chembl113": "Cn1c(=O)c2c(ncn2C)n(C)c1=O",
+    "ibuprofen": "CC(C)Cc1ccc(C(C)C(=O)O)cc1",
+    "chembl521": "CC(C)Cc1ccc(C(C)C(=O)O)cc1",
+    "metformin": "CN(C)C(=N)NC(=N)N",
+    "chembl1703": "CN(C)C(=N)NC(=N)N",
+    "penicillin": "CC1(C)[C@@H](C(=O)O)N2C(=O)[C@@H](NC(=O)Cc3ccccc3)[C@H]2S1",
+    "penicillin g": "CC1(C)[C@@H](C(=O)O)N2C(=O)[C@@H](NC(=O)Cc3ccccc3)[C@H]2S1",
+    "chembl1223": "CC1(C)[C@@H](C(=O)O)N2C(=O)[C@@H](NC(=O)Cc3ccccc3)[C@H]2S1",
+    "water": "O",
+    "ethanol": "CCO",
+    "glucose": "OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O"
+}
+
+
+def _load_chembl_dataset_into_registry():
+    """Populates the local registry with all 217 ChEMBL IDs and names from the dataset."""
+    if not os.path.exists(CLEANED_CSV_PATH):
+        return
+    try:
+        import pandas as pd
+        df = pd.read_csv(CLEANED_CSV_PATH)
+        for _, row in df.iterrows():
+            smi = str(row["smiles"]).strip()
+            cid = str(row["Compound ChEMBL ID"]).strip().lower()
+            if cid and smi:
+                KNOWN_MOLECULES_REGISTRY[cid] = smi
+            name = str(row["Name"]).strip().lower()
+            if name and name != "nan" and smi:
+                KNOWN_MOLECULES_REGISTRY[name] = smi
+    except Exception:
+        pass
+
+# Initialize registry on import
+_load_chembl_dataset_into_registry()
+
+
+def query_pubchem_smiles(name: str) -> Optional[str]:
+    """Queries PubChem PUG REST API for the canonical SMILES of a chemical name."""
+    clean_name = name.strip()
+    if not clean_name:
+        return None
+    url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{urllib.parse.quote(clean_name)}/property/ConnectivitySMILES,CanonicalSMILES/JSON"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+        with urllib.request.urlopen(req, timeout=2.5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            props = data.get("PropertyTable", {}).get("Properties", [{}])[0]
+            smi = props.get("ConnectivitySMILES") or props.get("CanonicalSMILES") or props.get("SMILES")
+            if smi:
+                return smi
+    except Exception:
+        pass
+    return None
+
 
 def validate_smiles(smiles: str) -> Tuple[bool, str, Optional[Chem.Mol]]:
-    """
-    Validates a SMILES string, returning validation status, canonical SMILES or error message,
-    and the RDKit molecule object.
-    """
+    """Validates a SMILES string, returning validation status, canonical SMILES or error message, and RDKit mol."""
     if not smiles or not isinstance(smiles, str) or not smiles.strip():
-        return False, "SMILES string is empty.", None
+        return False, "SMILES string cannot be empty.", None
 
     clean_smiles = smiles.strip()
     try:
         mol = Chem.MolFromSmiles(clean_smiles)
         if mol is None:
-            return False, f"Invalid SMILES string syntax: '{clean_smiles}'", None
+            return False, f"Invalid chemical SMILES syntax: '{clean_smiles}'", None
         
         canonical_smiles = Chem.MolToSmiles(mol)
         return True, canonical_smiles, mol
@@ -106,11 +235,126 @@ def validate_smiles(smiles: str) -> Tuple[bool, str, Optional[Chem.Mol]]:
         return False, f"Error parsing SMILES: {str(e)}", None
 
 
+def verify_molecule_and_smiles(name: str, smiles: str) -> Tuple[bool, str, Optional[Chem.Mol], Dict[str, Any]]:
+    """
+    Strictly verifies that BOTH the molecule name and the SMILES string are chemically valid
+    AND that they correspond to each other.
+    
+    Returns:
+        (is_verified: bool, message: str, mol_obj: Optional[Chem.Mol], details: dict)
+    """
+    clean_name = str(name).strip()
+    clean_smiles = str(smiles).strip()
+
+    # 1. Check for missing name
+    if not clean_name or clean_name.lower() in ["", "none", "nan", "candidate", "molecule", "custom"]:
+        return (
+            False,
+            "A specific molecule name must be entered (e.g. Bexarotene, Gefitinib, Fluorouracil, Imatinib, etc.).",
+            None,
+            {}
+        )
+
+    # 2. Check SMILES validity via RDKit
+    valid_smi, canonical_smi, mol = validate_smiles(clean_smiles)
+    if not valid_smi or mol is None:
+        return (
+            False,
+            f"Invalid SMILES string: '{clean_smiles}'. The structure is chemically invalid.",
+            None,
+            {}
+        )
+
+    # 3. Look up expected SMILES for the entered molecule name
+    norm_name = clean_name.lower()
+    # Strip common parenthetical descriptions e.g. "Bexarotene (CHEMBL1023)" -> "bexarotene"
+    base_name = norm_name.split("(")[0].strip()
+
+    expected_smiles = None
+    matched_source = None
+
+    if norm_name in KNOWN_MOLECULES_REGISTRY:
+        expected_smiles = KNOWN_MOLECULES_REGISTRY[norm_name]
+        matched_source = "Local Chemical Knowledge Base"
+    elif base_name in KNOWN_MOLECULES_REGISTRY:
+        expected_smiles = KNOWN_MOLECULES_REGISTRY[base_name]
+        matched_source = "Local Chemical Knowledge Base"
+    else:
+        # Check partial match in registry
+        for reg_k, reg_smi in KNOWN_MOLECULES_REGISTRY.items():
+            if norm_name == reg_k or base_name == reg_k or reg_k in norm_name:
+                expected_smiles = reg_smi
+                matched_source = "Local Chemical Knowledge Base (Alias Match)"
+                break
+
+    # If still not found locally, query PubChem
+    if not expected_smiles:
+        pubchem_smi = query_pubchem_smiles(base_name)
+        if pubchem_smi:
+            expected_smiles = pubchem_smi
+            matched_source = "PubChem Chemical Database"
+
+    # If name could not be resolved anywhere
+    if not expected_smiles:
+        return (
+            False,
+            f"Unrecognized molecule name '{clean_name}'. Both the molecule name and SMILES string must be valid recognized chemical entities.",
+            None,
+            {}
+        )
+
+    # 4. Compare input structure to expected structure
+    expected_mol = Chem.MolFromSmiles(expected_smiles)
+    if expected_mol is None:
+        return (
+            False,
+            f"Unable to parse reference structure for '{clean_name}'.",
+            None,
+            {}
+        )
+
+    expected_canonical = Chem.MolToSmiles(expected_mol)
+
+    # Topological equivalence check
+    is_exact_match = (canonical_smi == expected_canonical)
+
+    # Fingerprint Tanimoto similarity (to handle tautomers, salts, or minor stereochemical notation variants)
+    fp_input = AllChem.GetMorganFingerprintAsBitVect(mol, radius=2, nBits=2048)
+    fp_expected = AllChem.GetMorganFingerprintAsBitVect(expected_mol, radius=2, nBits=2048)
+    tanimoto_sim = float(DataStructs.TanimotoSimilarity(fp_input, fp_expected))
+
+    is_structure_matched = is_exact_match or (tanimoto_sim >= 0.95)
+
+    if not is_structure_matched:
+        return (
+            False,
+            f"Molecule Name and SMILES mismatch: The entered molecule name '{clean_name}' does not correspond to the provided chemical SMILES structure. Both the molecule name and SMILES string must correctly match each other.",
+            None,
+            {
+                "input_name": clean_name,
+                "input_canonical_smiles": canonical_smi,
+                "expected_canonical_smiles": expected_canonical,
+                "tanimoto_similarity": round(tanimoto_sim, 3),
+                "matched_source": matched_source
+            }
+        )
+
+    # Both are confirmed valid and correctly matched!
+    return (
+        True,
+        f"Verified: Molecule name '{clean_name}' correctly corresponds to the provided chemical structure.",
+        mol,
+        {
+            "input_name": clean_name,
+            "canonical_smiles": canonical_smi,
+            "matched_source": matched_source,
+            "tanimoto_similarity": round(tanimoto_sim, 3)
+        }
+    )
+
+
 def get_molecular_properties(mol: Chem.Mol) -> Dict[str, Any]:
-    """
-    Calculates key physicochemical descriptors and Lipinski's Rule of 5 metrics
-    from an RDKit Mol object.
-    """
+    """Calculates key physicochemical descriptors and Lipinski's Rule of 5 metrics from an RDKit Mol object."""
     mol_wt = round(Descriptors.MolWt(mol), 2)
     alogp = round(Descriptors.MolLogP(mol), 2)
     hbd = int(Descriptors.NumHDonors(mol))
@@ -121,11 +365,6 @@ def get_molecular_properties(mol: Chem.Mol) -> Dict[str, Any]:
     aromatic_rings = int(Descriptors.NumAromaticRings(mol))
     qed_score = round(QED.qed(mol), 3)
 
-    # Lipinski's Rule of 5 Violations:
-    # 1. MW <= 500
-    # 2. LogP <= 5.0
-    # 3. HBD <= 5
-    # 4. HBA <= 10
     violations = 0
     violation_details = []
     if mol_wt > 500:
@@ -160,11 +399,7 @@ def get_molecular_properties(mol: Chem.Mol) -> Dict[str, Any]:
 
 
 def generate_morgan_fingerprint(mol: Chem.Mol, radius: int = 2, n_bits: int = 2048) -> np.ndarray:
-    """
-    Generates a fixed-length Morgan fingerprint (ECFP4 equivalent) vector.
-    Matches exactly the bit_0 to bit_2047 representation in the training dataset.
-    """
-    # Use AllChem.GetMorganFingerprintAsBitVect for exact parity with the dataset
+    """Generates a fixed-length Morgan fingerprint (ECFP4 equivalent) vector."""
     fp = AllChem.GetMorganFingerprintAsBitVect(mol, radius=radius, nBits=n_bits)
     arr = np.zeros((n_bits,), dtype=np.int32)
     AllChem.DataStructs.ConvertToNumpyArray(fp, arr)
@@ -172,10 +407,7 @@ def generate_morgan_fingerprint(mol: Chem.Mol, radius: int = 2, n_bits: int = 20
 
 
 def generate_2d_structure_image_bytes(mol: Chem.Mol, width: int = 380, height: int = 320) -> bytes:
-    """
-    Renders high-resolution 2D chemical structure diagram as PNG image bytes.
-    """
-    # Use rdMolDraw2D for crisp antialiased molecular graphics
+    """Renders high-resolution 2D chemical structure diagram as PNG image bytes."""
     drawer = rdMolDraw2D.MolDraw2DCairo(width, height)
     drawer.drawOptions().addStereoAnnotation = True
     drawer.drawOptions().bondLineWidth = 2.0
@@ -186,8 +418,6 @@ def generate_2d_structure_image_bytes(mol: Chem.Mol, width: int = 380, height: i
 
 
 def generate_2d_structure_base64(mol: Chem.Mol, width: int = 380, height: int = 320) -> str:
-    """
-    Generates base64-encoded PNG string for inline HTML/web/API delivery.
-    """
+    """Generates base64-encoded PNG string for inline HTML/web/API delivery."""
     img_bytes = generate_2d_structure_image_bytes(mol, width, height)
     return base64.b64encode(img_bytes).decode('utf-8')
