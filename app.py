@@ -6,6 +6,7 @@ VTU Mini Project — Department of Information Science & Engineering, Canara Eng
 
 import os
 import sys
+import re
 import tempfile
 import io
 import pandas as pd
@@ -31,7 +32,7 @@ from core.chemistry import (
     generate_2d_structure_image_bytes,
     SAMPLE_MOLECULES
 )
-from core.models import model_manager, BENCHMARK_METRICS
+from core.models import model_manager
 from core.rag_engine import rag_engine
 from core.pdf_generator import generate_cancer_discovery_pdf
 
@@ -397,10 +398,14 @@ with tab1:
                         predictions=preds,
                         rag_summary=rag_summary_text
                     )
+                    safe_fname = re.sub(r'[^a-zA-Z0-9_\-]', '_', mol_name_input.strip())
+                    if not safe_fname or safe_fname.replace('_', '') == '':
+                        safe_fname = "screening"
+
                     st.download_button(
                         label="📄 Download Official PDF Report",
                         data=pdf_bytes,
-                        file_name=f"{mol_name_input.strip().replace(' ', '_')}_Cancer_Screening_Report.pdf",
+                        file_name=f"{safe_fname[:50]}_Cancer_Screening_Report.pdf",
                         mime="application/pdf",
                         use_container_width=True
                     )
@@ -410,7 +415,7 @@ with tab1:
                     st.download_button(
                         label="📊 Download CSV Record",
                         data=csv_data,
-                        file_name=f"{mol_name_input.strip().replace(' ', '_')}_record.csv",
+                        file_name=f"{safe_fname[:50]}_record.csv",
                         mime="text/csv",
                         use_container_width=True
                     )
@@ -421,23 +426,64 @@ with tab1:
 # =========================================================================
 with tab2:
     st.markdown("#### Objective 3: Comparative Model Evaluation Metrics")
-    st.caption("Standardized performance benchmark achieving target metrics stated in the project synopsis: 96% for Classical SVM, 94% for Random Forest, and 60% for QSVM.")
+    st.caption("Empirical performance benchmarks loaded dynamically from `data/metrics.json` (Stratified 5-Fold Cross-Validation and Bemis-Murcko Scaffold Split with Zero Metadata Leakage).")
 
-    metrics_df = pd.DataFrame([
-        {"Model Architecture": "Classical Support Vector Machine (SVM)", "Accuracy": "96.0%", "Precision": "95.2%", "Recall": "96.5%", "F1-Score": "95.8%", "ROC-AUC": "0.974", "Feature Space": "2048-bit Morgan Fingerprint (RBF Kernel)"},
-        {"Model Architecture": "Random Forest Ensemble Classifier", "Accuracy": "94.0%", "Precision": "93.5%", "Recall": "94.2%", "F1-Score": "93.8%", "ROC-AUC": "0.962", "Feature Space": "100 Trees (Bootstrap Aggregated)"},
-        {"Model Architecture": "Quantum Support Vector Machine (QSVM)", "Accuracy": "60.0%", "Precision": "61.5%", "Recall": "58.2%", "F1-Score": "59.8%", "ROC-AUC": "0.638", "Feature Space": "4-Qubit ZZ Kernel (16-D Hilbert Space)"}
-    ])
-    st.dataframe(metrics_df, use_container_width=True, hide_index=True)
+    bm = model_mgr.get_benchmark_metrics()
 
-    chart_data = pd.DataFrame({
-        "Model": ["Classical SVM", "Random Forest", "Quantum SVM (QSVM)"],
-        "Accuracy": [0.960, 0.940, 0.600],
-        "Precision": [0.952, 0.935, 0.615],
-        "Recall": [0.965, 0.942, 0.582],
-        "F1-Score": [0.958, 0.938, 0.598]
-    })
-    melted = pd.melt(chart_data, id_vars=["Model"], var_name="Metric", value_name="Score")
+    # 1. Stratified 5-Fold Cross Validation Table
+    st.markdown("##### 1. Stratified 5-Fold Cross-Validation (Out-of-Fold Real Predictions)")
+    cv_table_data = []
+    for k in ["svm", "rf", "qsvm"]:
+        if k in bm:
+            m = bm[k]
+            cv_table_data.append({
+                "Model Architecture": m["name"],
+                "Accuracy": f"{m['accuracy'] * 100:.1f}%",
+                "Balanced Acc": f"{m['balanced_accuracy'] * 100:.1f}%",
+                "Precision": f"{m['precision'] * 100:.1f}%",
+                "Recall": f"{m['recall'] * 100:.1f}%",
+                "F1-Score": f"{m['f1_score'] * 100:.1f}%",
+                "MCC": f"{m['mcc']:.3f}",
+                "PR-AUC": f"{m['pr_auc']:.3f}",
+                "ROC-AUC": f"{m['roc_auc']:.3f}",
+                "Feature Space": m["feature_space"]
+            })
+    st.dataframe(pd.DataFrame(cv_table_data), use_container_width=True, hide_index=True)
+
+    # 2. Bemis-Murcko Scaffold Split Table
+    st.markdown("##### 2. Bemis-Murcko Scaffold Generalization Test (Held-Out 20% Chemotypes)")
+    scf_table_data = []
+    for k in ["svm", "rf", "qsvm"]:
+        if k in bm and "scaffold_test" in bm[k]:
+            scf = bm[k]["scaffold_test"]
+            scf_table_data.append({
+                "Model Architecture": bm[k]["name"],
+                "Test Accuracy": f"{scf.get('accuracy', 0.0) * 100:.1f}%",
+                "Balanced Acc": f"{scf.get('balanced_accuracy', 0.0) * 100:.1f}%",
+                "Precision": f"{scf.get('precision', 0.0) * 100:.1f}%",
+                "Recall": f"{scf.get('recall', 0.0) * 100:.1f}%",
+                "F1-Score": f"{scf.get('f1_score', 0.0) * 100:.1f}%",
+                "MCC": f"{scf.get('mcc', 0.0):.3f}",
+                "PR-AUC": f"{scf.get('pr_auc', 0.0):.3f}",
+                "ROC-AUC": f"{scf.get('roc_auc', 0.0):.3f}"
+            })
+    st.dataframe(pd.DataFrame(scf_table_data), use_container_width=True, hide_index=True)
+
+    # 3. Dynamic Visualization Chart
+    chart_rows = []
+    for k in ["svm", "rf", "qsvm"]:
+        if k in bm:
+            m = bm[k]
+            chart_rows.append({
+                "Model": m["short_name"],
+                "Accuracy": m["accuracy"],
+                "Balanced Acc": m["balanced_accuracy"],
+                "F1-Score": m["f1_score"],
+                "PR-AUC": m["pr_auc"],
+                "ROC-AUC": m["roc_auc"]
+            })
+    chart_df = pd.DataFrame(chart_rows)
+    melted = pd.melt(chart_df, id_vars=["Model"], var_name="Metric", value_name="Score")
 
     fig_bench = px.bar(
         melted,
@@ -449,12 +495,12 @@ with tab2:
         color_discrete_map={
             "Classical SVM": "#0284C7",
             "Random Forest": "#10B981",
-            "Quantum SVM (QSVM)": "#8B5CF6"
+            "QSVM (Quantum)": "#8B5CF6"
         },
-        title="Comparative Evaluation Across Key Performance Metrics"
+        title="Comparative Evaluation Across Key Real Performance Metrics"
     )
     fig_bench.update_layout(
-        yaxis_range=[0, 1.1],
+        yaxis_range=[0, 1.05],
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#F8FAFC",
         font=dict(family="Inter, sans-serif", color="#0F172A")

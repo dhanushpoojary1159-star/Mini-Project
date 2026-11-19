@@ -8,6 +8,8 @@
     "dev": "python -m streamlit run app.py --server.port 8501",
     "app": "python -m streamlit run app.py --server.port 8501",
     "api": "python main_api.py",
+    "test": "python run_tests.py",
+    "evaluate": "python evaluate.py",
     "both": "start_all.bat"
   },
   "keywords": [

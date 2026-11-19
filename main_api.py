@@ -3,7 +3,7 @@ Quantum Cancer Therapeutics Discovery - FastAPI Backend Application
 Entrypoint for starting the REST API server:
     python main_api.py
 or
-    uvicorn main_api:app --host 0.0.0.0 --port 8000 --reload
+    uvicorn main_api:app --host 127.0.0.1 --port 8000 --reload
 """
 
 import os
@@ -43,13 +43,22 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Enable CORS for cross-origin frontend or external integrations
+# Hardened CORS policy restricted to trusted local development and UI hosts
+ALLOWED_ORIGINS = [
+    "http://localhost:8501",
+    "http://127.0.0.1:8501",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000"
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "Accept", "Origin", "User-Agent"],
 )
 
 # Register routes
@@ -57,4 +66,4 @@ app.include_router(router)
 
 
 if __name__ == "__main__":
-    uvicorn.run("main_api:app", host="0.0.0.0", port=8000, reload=False)
+    uvicorn.run("main_api:app", host="127.0.0.1", port=8000, reload=False)

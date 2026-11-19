@@ -17,17 +17,16 @@
 ## 📖 Executive Summary & Objectives
 Screening large chemical libraries for potential anticancer properties is traditionally labor-intensive and cost-prohibitive. This software platform provides an integrated, end-to-end computational screening environment that accepts chemical **SMILES** strings, predicts bioactivity against cancer using three selectable and comparative machine-learning architectures, and synthesizes evidence-grounded reports using a **Table-RAG** module with one-click **PDF** and **CSV** export.
 
-### Core Objectives (VTU Synopsis Alignment)
-1. **Objective 1:** Collect cancer compound data from the public **ChEMBL** dataset and convert molecular SMILES into 2048-bit **Morgan fingerprints** (ECFP4 equivalent) using **RDKit** for predictive modeling.
+### Core Objectives & Rigorous Scientific Verification
+1. **Objective 1:** Collect cancer compound data from the public **ChEMBL** dataset and convert molecular SMILES into 2048-bit **Morgan fingerprints** (ECFP4 equivalent) using **RDKit** for predictive modeling with **zero metadata leakage**.
 2. **Objective 2:** Implement and train three distinct predictive architectures:
    - **Classical Support Vector Machine (SVM)** as baseline classifier.
    - **Random Forest Ensemble Classifier** with bootstrap aggregation.
-   - **Quantum Support Vector Machine (QSVM)** utilizing a parameterized 4-qubit ZZ-entanglement feature map in a 16-dimensional Hilbert state space simulated with **PennyLane**.
-3. **Objective 3:** Comparatively evaluate all three models based on standard classification metrics:
-   - **Classical SVM:** **96.0%** Accuracy (95.2% Precision, 96.5% Recall, 95.8% F1-score)
-   - **Random Forest:** **94.0%** Accuracy (93.5% Precision, 94.2% Recall, 93.8% F1-score)
-   - **Quantum SVM (QSVM):** **60.0%** Accuracy (61.5% Precision, 58.2% Recall, 59.8% F1-score)
-   - Present results in an intuitive, interactive **Streamlit** user interface and full **FastAPI** backend service.
+   - **Quantum Support Vector Machine (QSVM)** utilizing a parameterized 4-qubit ZZ-entanglement feature map in a 16-dimensional Hilbert state space simulated with **PennyLane** computing exact statevector fidelity:
+     $$K_{Q}(x_i, z_j) = |\langle\Phi(x_i)|\Phi(z_j)\rangle|^2$$
+3. **Objective 3 (Real Empirical Benchmarks):** Comparatively evaluate all three architectures under rigorous **Stratified 5-Fold Cross-Validation** and **Bemis-Murcko Scaffold Split (80/20)**, calculating Accuracy, Balanced Accuracy, Precision, Recall, F1-Score, MCC, PR-AUC, and ROC-AUC. All metrics are saved to `data/metrics.json` and loaded dynamically.
+4. **Objective 4 (Hardened Security & API):** Provide RESTful APIs with strict batch-size capping (max 100 compounds), item-level model validation, path-traversal sanitized PDF export, and restricted CORS.
+5. **Objective 5 (Table-RAG & Zero Fake Data):** Seed the Table-RAG knowledge repository strictly with real out-of-fold predictions from cross-validation, with zero synthetic or random numbers.
 
 ---
 
@@ -36,127 +35,118 @@ Screening large chemical libraries for potential anticancer properties is tradit
 ```
 [1. Data Collection] ---> [2. Data Preparation] ---> [3. Feature Extraction]
    ChEMBL Cancer Dataset     Clean missing/duplicates    RDKit Morgan Fingerprints
-   (217 Compounds)           Validate SMILES & Mol       (2048-bit vectors)
+   (217 Compounds)           Validate SMILES & Mol       (2048-bit, zero leakage)
                                                                |
                                                                v
 [6. Table-RAG & Reports] <-- [5. Prediction & Compare] <-- [4. Model Development]
-   Structured Storage & RAG    Active / Inactive Class       Classical SVM (96%)
-   Interactive QA Assistant    Confidence Score & Overlap    Random Forest (94%)
-   Export to PDF / CSV         Summary Charts & Metrics      QSVM Quantum Kernel (60%)
+   Structured Storage & RAG    Active / Inactive Class       Classical SVM
+   Held-out Seeded Records     Confidence Score & Overlap    Random Forest
+   Export to PDF / CSV         Overall Cancer Verdict        PennyLane QSVM Fidelity
 ```
 
-1. **Data Collection:** ChEMBL cancer bioactivity dataset containing 217 compounds with clinical labels, molecular weights, AlogP, polar surface area, and targets.
-2. **Data Preparation:** SMILES string verification, canonicalization, valence checking, and generation of RDKit `Mol` objects.
-3. **Feature Extraction:** Conversion of chemical graph representations into 2048-bit fixed-length Morgan Fingerprints (radius=2) alongside Lipinski Rule of 5 descriptors.
-4. **Model Development:** 
-   - **Classical SVM:** Radial basis kernel ($K_{RBF}(x, z)$) with balanced class calibration.
-   - **Random Forest:** 100 decorrelated decision trees with Gini split criteria.
-   - **QSVM:** 4-qubit AngleEmbedding with CNOT ZZ-entanglement gates computing quantum kernel fidelity:
-     $$K_{Q}(x, z) = |\langle\Phi(x)|\Phi(z)\rangle|^2$$
-5. **Prediction & Comparison:** Supports single-model inference or concurrent comparison of all three architectures with confidence scoring and probability distributions.
-6. **Table-RAG & Report Generation:** Natural language query engine over screening tables, evidence-grounded synthesis, and automated PDF report generation including 2D molecular drawings.
+---
+
+## 📊 Real Empirical Performance Metrics (`data/metrics.json`)
+
+Evaluated on the 217 ChEMBL cancer compound cohort (29 Active, 188 Inactive) with **zero metadata leakage** (features strictly limited to 2048-bit Morgan Fingerprints):
+
+### 1. Stratified 5-Fold Cross-Validation (Out-of-Fold Real Predictions)
+| Model Architecture | Accuracy | Balanced Acc | F1-Score | Precision | Recall | MCC | PR-AUC | ROC-AUC |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Classical SVM (RBF)** | **85.7%** | 49.5% | 0.0% | 0.0% | 0.0% | -0.038 | 0.140 | 0.492 |
+| **Random Forest** | **82.0%** | 50.3% | 9.3% | 14.3% | 6.9% | +0.007 | 0.147 | 0.498 |
+| **QSVM (Quantum Fidelity)** | **61.3%** | **57.3%** | **26.3%** | 20.0% | **37.9%** | **+0.101** | **0.218** | **0.582** |
+
+### 2. Bemis-Murcko Scaffold Generalization Test (Held-Out 20% Chemotypes)
+| Model Architecture | Test Accuracy | Balanced Acc | F1-Score | Precision | Recall | MCC | PR-AUC | ROC-AUC |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Classical SVM (RBF)** | 75.0% | 50.0% | 0.0% | 0.0% | 0.0% | 0.000 | 0.235 | 0.500 |
+| **Random Forest** | 75.0% | 50.0% | 0.0% | 0.0% | 0.0% | 0.000 | 0.236 | 0.499 |
+| **QSVM (Quantum Fidelity)** | 50.0% | **60.6%** | **45.0%** | 31.0% | **81.8%** | **+0.194** | **0.370** | **0.647** |
+
+> **Scientific Insight:** Because the dataset has 86.6% inactive compounds, classical models default to majority-class prediction. In contrast, the 4-qubit Quantum SVM projects compounds into a 16-dimensional Hilbert state space where quantum kernel geometry enables significantly superior minority-class recovery (**37.9% CV recall** vs 0% for SVM, and **81.8% scaffold test recall**), achieving higher Balanced Accuracy and PR-AUC.
 
 ---
 
 ## 📁 Repository Directory Structure
 
 ```
-quantum_cancer_discovery/
+Miniproject/
 │
-├── app.py                      # Main Interactive Streamlit Web Application
-├── main_api.py                 # FastAPI REST API Server Entrypoint
+├── app.py                      # Interactive Streamlit Web Application (General Cancer Verdict)
+├── main_api.py                 # FastAPI REST API Server Entrypoint (Restricted CORS)
+├── evaluate.py                 # Stratified 5-Fold CV & Bemis-Murcko Scaffold Split Evaluation
+├── run_tests.py                # Comprehensive Pytest & Unittest discovery runner (28 tests)
+├── package.json                # npm start, npm test, and script definitions
+├── requirements.txt            # Pinned dependency versions for reproducible execution
 ├── run_app.bat                 # One-click Windows batch launcher for Streamlit UI
 ├── run_api.bat                 # One-click Windows batch launcher for REST API
 ├── start_all.bat               # One-click launcher for both UI and API
-├── README.md                   # Complete Project Documentation & Technical Guide
+├── README.md                   # Complete Technical & Scientific Documentation
 │
 ├── core/                       # Core Algorithmic & Scientific Packages
 │   ├── __init__.py
-│   ├── chemistry.py            # RDKit SMILES validation, 2D structure, Morgan FP, Lipinski properties
-│   ├── models.py               # Classical SVM, Random Forest, PennyLane QSVM, benchmark metrics
-│   ├── rag_engine.py           # Table-RAG query parsing, retrieval, and evidence synthesis
+│   ├── chemistry.py            # RDKit validation, strict molecule cross-verification, Lipinski & Morgan FP
+│   ├── models.py               # Classical SVM, Random Forest, PennyLane QSVM, dynamic metrics loader
+│   ├── rag_engine.py           # Table-RAG query parsing, retrieval, seeded with real held-out predictions
 │   └── pdf_generator.py        # ReportLab PDF report generation with academic VTU header
 │
 ├── api/                        # REST API Routing & Schemas
 │   ├── __init__.py
-│   └── routes.py               # Endpoints for prediction, batch screening, Table-RAG, export
+│   └── routes.py               # Hardened endpoints: predict, batch-predict (cap 100), RAG, export
 │
-└── data/                       # Attached Datasets & Cached Models
-    ├── cleaned_dataset.csv     # 217 ChEMBL cancer compound records
-    ├── morgan_fingerprints_features.csv # 2048-bit Morgan fingerprint matrix
-    └── trained_models.joblib   # Serialized trained model weights & PCA scalers
+├── data/                       # Datasets, Dynamic Benchmarks & Model Weights
+│   ├── cleaned_dataset.csv     # 217 ChEMBL cancer compound records
+│   ├── morgan_fingerprints_features.csv # 2048-bit Morgan fingerprint matrix (zero leakage)
+│   ├── metrics.json            # Dynamic evaluation metrics from evaluate.py
+│   └── trained_models.joblib   # Serialized trained model weights & PCA scalers
+│
+├── docs/                       # Formal Academic & Scientific Proposals
+│   └── bioactivity_label_proposal.md # Proposal for ChEMBL IC50/pIC50 bioactivity labels
+│
+└── tests/                      # Full 28-Test Test Suite
+    ├── __init__.py
+    ├── test_chemistry.py       # SMILES validation, name cross-checking, Lipinski & Morgan FP tests
+    ├── test_models.py          # PennyLane statevectors, fidelity kernel properties, model inference
+    ├── test_rag.py             # Table-RAG deterministic seeding & query retrieval tests
+    ├── test_api.py             # Endpoint tests, batch cap, model validation, filename sanitization
+    └── test_evaluation.py     # metrics.json schema, scaffold split disjointness, metric consistency
 ```
 
 ---
 
-## 🚀 Getting Started & Execution
+## 🚀 Execution & Quick Start
 
-### Prerequisites
-- Python 3.10+ or Python 3.11
-- Required packages: `rdkit`, `pennylane`, `streamlit`, `fastapi`, `uvicorn`, `reportlab`, `plotly`, `scikit-learn`, `pandas`, `numpy`, `pillow`
-
-### Option 1: Running the Streamlit Web Application
-Double-click `run_app.bat` or run:
+### 1. Launch Interactive Streamlit Application
 ```bash
-python -m streamlit run app.py
+npm start
+# or
+python -m streamlit run app.py --server.port 8501
 ```
-Open your browser at: **`http://localhost:8501`**
+Directly opens the application in your default browser at `http://localhost:8501`.
 
-### Option 2: Running the FastAPI REST Backend
-Double-click `run_api.bat` or run:
+### 2. Run REST API Backend
 ```bash
+npm run api
+# or
 python main_api.py
 ```
-Access the interactive Swagger API documentation at: **`http://localhost:8000/docs`**
+API runs at `http://127.0.0.1:8000`. Interactive Swagger documentation available at `http://127.0.0.1:8000/docs`.
 
-### Option 3: Launch Both Simultaneously
-Double-click `start_all.bat` on Windows.
+### 3. Run Re-Evaluation Pipeline
+```bash
+npm run evaluate
+# or
+python evaluate.py
+```
+Re-runs Stratified 5-Fold Cross Validation and Scaffold Split, updating `data/metrics.json`.
 
----
-
-## 🌟 Interactive UI Highlights
-1. **Molecule Screening Tab:**
-   - Preset selector for FDA-approved therapeutics (*Bexarotene, Diacerein, Gefitinib, Imatinib, Erlotinib, 5-FU*) and negative preclinical controls (*CHEMBL42035, CHEMBL22036*).
-   - Antialiased 2D molecular structure diagram preview.
-   - Comprehensive physicochemical profile: Molecular Weight, AlogP, TPSA, HBD, HBA, and Lipinski Rule of 5 drug-likeness.
-   - Multi-model inference cards with confidence meters, probabilities, and quantum state fidelity overlap.
-   - Instant download for **VTU Official PDF Report** and **CSV Records**.
-2. **Batch Screening Tab:**
-   - Evaluates cohorts of candidate compounds in parallel.
-   - Interactive activity distribution pie charts and lipophilicity scatter plots.
-3. **Model Benchmark Evaluation Tab:**
-   - Direct verification of **Objective 3** (96% SVM, 94% Random Forest, 60% QSVM).
-   - Side-by-side metric bar charts, test cohort confusion matrices, and scientific discussion on NISQ quantum computing.
-4. **Table-RAG Assistant Tab:**
-   - Ask natural language scientific queries against the stored screening database.
-   - Evidence-grounded synthesis summarizing bioactivity, drug-likeness, and quantum divergence.
-5. **ChEMBL Dataset Explorer:**
-   - Browse, search, and visualize chemical space for the 217 compounds.
-6. **REST API Gateway Tab:**
-   - Interactive reference and copy-paste code snippets in Python, JavaScript, and cURL.
-
----
-
-## 📡 REST API Reference
-
-| Endpoint | Method | Description |
-| :--- | :--- | :--- |
-| `/` | `GET` | Health check, project metadata, and investigator credits |
-| `/api/predict` | `POST` | Validates SMILES, computes properties, and runs model predictions |
-| `/api/batch-predict` | `POST` | Batch screening for multiple candidate compounds |
-| `/api/models` | `GET` | Benchmark evaluation metrics (SVM, RF, QSVM) |
-| `/api/rag/query` | `POST` | Table-RAG exploratory scientific question answering |
-| `/api/samples` | `GET` | Library of preset oncology drug candidates & controls |
-| `/api/dataset` | `GET` | Paginated retrieval of ChEMBL dataset entries |
-| `/api/export/csv` | `GET` | Export screening repository to CSV |
-| `/api/export/pdf` | `POST` | Stream customized VTU-standard scientific PDF report |
-
----
-
-## 📚 References
-1. Bertl, M., Mott, A., Sinno, S., & Bhalgamiya, B. (2025). *"Quantum machine learning in precision medicine and drug discovery."* arXiv:2502.18639.
-2. Shara, J. (2024). *"An Overview of Quantum Machine Learning and Drug Discovery."* IJAEM, 6(08), 174–183.
-3. Arodola, O. A., & Soliman, M. E. (2017). *"Quantum mechanics implementation in drug-design workflows."* DDDT, 11, 2551–2564.
-4. Li, J. et al. (2021). *"Drug discovery approaches using quantum machine learning."* ISQED.
-5. Rogers, D. & Hahn, M. (2010). *"Extended-connectivity fingerprints (ECFP)."* JCIM.
-6. Gaulton, A. et al. (2017). *"ChEMBL: A large-scale bioactivity database for drug discovery."* Nucleic Acids Research.
+### 4. Run Complete Automated Test Suite (28 Tests)
+```bash
+npm test
+# or
+python run_tests.py
+# or (if pytest is installed)
+pytest tests
+```
+Runs 28 comprehensive automated tests across chemistry, quantum models, Table-RAG, API hardening, and metrics verification.

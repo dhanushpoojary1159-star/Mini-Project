@@ -5,8 +5,10 @@ Provides high-performance RESTful endpoints for:
 - Classical SVM, Random Forest, and QSVM inferences
 - Table-RAG exploratory scientific question answering
 - Dataset retrieval & CSV/PDF exports
+- Hardened security: batch size cap, model parameter validation, PDF filename sanitization
 """
 
+import re
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
@@ -19,11 +21,14 @@ from core.chemistry import (
     generate_2d_structure_base64,
     SAMPLE_MOLECULES
 )
-from core.models import model_manager, BENCHMARK_METRICS
+from core.models import model_manager
 from core.rag_engine import rag_engine
 from core.pdf_generator import generate_cancer_discovery_pdf
 
 router = APIRouter()
+
+MAX_BATCH_SIZE = 100
+VALID_MODELS = {"svm", "rf", "qsvm", "all"}
 
 
 # ----------------- Request / Response Models ----------------- #
@@ -48,11 +53,27 @@ class PDFExportRequest(BaseModel):
     model: str = "all"
 
 
+# ----------------- Helper Functions ----------------- #
+
+def sanitize_filename(name: str, suffix: str = "_report.pdf") -> str:
+    """Sanitizes filename against path traversal, header injection, and illegal characters."""
+    if not name:
+        name = "screening"
+    # Allow alphanumeric, underscore, hyphen
+    cleaned = re.sub(r'[^a-zA-Z0-9_\-]', '_', name.strip())
+    # Collapse multiple underscores
+    cleaned = re.sub(r'_+', '_', cleaned).strip('_')
+    if not cleaned:
+        cleaned = "screening"
+    return f"{cleaned[:60]}{suffix}"
+
+
 # ----------------- Endpoints ----------------- #
 
 @router.get("/")
 def get_system_status():
     """Health check & project academic metadata."""
+    metrics = model_manager.get_benchmark_metrics()
     return {
         "status": "online",
         "project": "Quantum Enhanced Machine Learning for Accelerated Cancer Therapeutics Discovery",
@@ -60,8 +81,13 @@ def get_system_status():
         "department": "Department of Information Science and Engineering",
         "investigators": ["Adithya Alva (Team Leader)", "Dhanush", "Jnanesh M", "Kaushal V"],
         "guide": "Ms. Sadhana B",
-        "models_available": ["Classical SVM (96%)", "Random Forest (94%)", "Quantum SVM (QSVM 60%)"],
-        "dataset_compounds": 217
+        "models_available": [
+            f"Classical SVM ({metrics.get('svm', {}).get('accuracy', 0.857)*100:.1f}% 5-fold CV)",
+            f"Random Forest ({metrics.get('rf', {}).get('accuracy', 0.820)*100:.1f}% 5-fold CV)",
+            f"Quantum SVM (QSVM {metrics.get('qsvm', {}).get('accuracy', 0.613)*100:.1f}% 5-fold CV)"
+        ],
+        "dataset_compounds": 217,
+        "evaluation_source": "data/metrics.json (Real Stratified 5-Fold CV & Scaffold Split)"
     }
 
 
@@ -72,8 +98,11 @@ def predict_compound(req: PredictionRequest):
     and correspond to each other, then calculates properties and predicts cancer activity.
     """
     model_choice = req.model.lower().strip()
-    if model_choice not in ["svm", "rf", "qsvm", "all"]:
-        raise HTTPException(status_code=400, detail="Invalid model choice. Choose 'svm', 'rf', 'qsvm', or 'all'.")
+    if model_choice not in VALID_MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid model choice '{req.model}'. Must be one of: {sorted(list(VALID_MODELS))}."
+        )
 
     # 1. Strict Molecule Name and SMILES cross-verification
     is_verified, verification_msg, mol, details = verify_molecule_and_smiles(
@@ -123,9 +152,28 @@ def predict_compound(req: PredictionRequest):
 
 @router.post("/api/batch-predict")
 def batch_predict_compounds(req: BatchPredictionRequest):
-    """Screens multiple molecular compounds in a single batch request."""
+    """
+    Screens multiple molecular compounds in a single batch request.
+    Hardened with a maximum batch cap (100 compounds) and per-item model validation.
+    """
+    if len(req.compounds) > MAX_BATCH_SIZE:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Batch size {len(req.compounds)} exceeds maximum limit of {MAX_BATCH_SIZE} compounds."
+        )
+
     results = []
     for item in req.compounds:
+        model_choice = (item.model or "all").lower().strip()
+        if model_choice not in VALID_MODELS:
+            results.append({
+                "compound_name": item.compound_name,
+                "smiles": item.smiles,
+                "status": "error",
+                "error": f"Invalid model '{item.model}'. Must be one of: {sorted(list(VALID_MODELS))}."
+            })
+            continue
+
         valid, canonical_smi, mol = validate_smiles(item.smiles)
         if not valid or mol is None:
             results.append({
@@ -138,7 +186,7 @@ def batch_predict_compounds(req: BatchPredictionRequest):
 
         props = get_molecular_properties(mol)
         fp = generate_morgan_fingerprint(mol)
-        preds = model_manager.predict_fingerprint(fp, model_key=item.model.lower())
+        preds = model_manager.predict_fingerprint(fp, model_key=model_choice)
         rec = rag_engine.add_inference_record(
             smiles=canonical_smi,
             compound_name=item.compound_name or "Candidate Molecule",
@@ -160,12 +208,14 @@ def batch_predict_compounds(req: BatchPredictionRequest):
 
 @router.get("/api/models")
 def get_model_benchmarks():
-    """Returns standard VTU evaluation metrics for SVM, Random Forest, and QSVM."""
+    """Returns dynamic evaluation metrics loaded from data/metrics.json."""
+    metrics = model_manager.get_benchmark_metrics()
     return {
         "status": "success",
-        "target_benchmarks": BENCHMARK_METRICS,
-        "feature_representation": "2048-bit Morgan Fingerprints (RDKit radius=2)",
-        "quantum_feature_map": "4-qubit ZZ-entanglement AngleEmbedding into 16-D Hilbert Space"
+        "target_benchmarks": metrics,
+        "feature_representation": "2048-bit Morgan Fingerprints (RDKit radius=2, zero metadata leakage)",
+        "quantum_feature_map": "4-qubit ZZ-entanglement AngleEmbedding into 16-D Hilbert Space via PennyLane",
+        "evaluation_methodology": "Stratified 5-Fold Cross Validation & Bemis-Murcko Scaffold Split"
     }
 
 
@@ -224,7 +274,10 @@ def export_screening_csv():
 
 @router.post("/api/export/pdf")
 def export_screening_pdf(req: PDFExportRequest):
-    """Generates and downloads a VTU-standard scientific screening report in PDF format."""
+    """
+    Generates and downloads a scientific screening report in PDF format.
+    Sanitizes filename against path traversal and response header injection.
+    """
     is_verified, msg, mol, details = verify_molecule_and_smiles(req.compound_name, req.smiles)
     if not is_verified or mol is None:
         raise HTTPException(status_code=400, detail=msg)
@@ -245,8 +298,10 @@ def export_screening_pdf(req: PDFExportRequest):
         rag_summary=rag_res.get("summary")
     )
 
+    safe_filename = sanitize_filename(req.compound_name, suffix="_report.pdf")
+
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f"attachment; filename={req.compound_name or 'screening'}_report.pdf"}
+        headers={"Content-Disposition": f'attachment; filename="{safe_filename}"'}
     )

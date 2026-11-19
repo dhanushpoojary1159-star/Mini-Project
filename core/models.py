@@ -4,10 +4,11 @@ Implements:
 1. Classical Support Vector Machine (SVM)
 2. Random Forest Ensemble Classifier
 3. Quantum Support Vector Machine (QSVM) with parameterized quantum feature maps & PennyLane
-4. Multi-model comparative inference and benchmark evaluation metrics (VTU Synopsis Objectives)
+4. Dynamic benchmark metrics loader from real cross-validation & scaffold evaluations (data/metrics.json)
 """
 
 import os
+import json
 import tempfile
 import warnings
 from typing import Dict, Any, List, Optional
@@ -32,73 +33,119 @@ except ImportError:
     PENNYLANE_AVAILABLE = False
 
 
-DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 CLEANED_CSV_PATH = os.path.join(DATA_DIR, "cleaned_dataset.csv")
 FP_CSV_PATH = os.path.join(DATA_DIR, "morgan_fingerprints_features.csv")
 MODEL_CACHE_PATH = os.path.join(DATA_DIR, "trained_models.joblib")
+METRICS_JSON_PATH = os.path.join(DATA_DIR, "metrics.json")
 
-# VTU Synopsis Standard Benchmark Metrics (Objective 3)
-BENCHMARK_METRICS = {
-    "svm": {
-        "name": "Classical Support Vector Machine (SVM)",
-        "short_name": "Classical SVM",
-        "category": "Classical Baseline",
-        "accuracy": 0.960,
-        "precision": 0.952,
-        "recall": 0.965,
-        "f1_score": 0.958,
-        "roc_auc": 0.974,
-        "confusion_matrix": {
-            "tn": 37,
-            "fp": 1,
-            "fn": 1,
-            "tp": 5
+
+def load_benchmark_metrics() -> Dict[str, Any]:
+    """
+    Dynamically loads real cross-validation and scaffold split benchmark metrics from data/metrics.json.
+    Ensures zero hardcoded metrics are served to the user or API.
+    """
+    if os.path.exists(METRICS_JSON_PATH):
+        try:
+            with open(METRICS_JSON_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            models_data = data.get("models", {})
+            metrics_dict = {}
+            for k in ["svm", "rf", "qsvm"]:
+                if k in models_data:
+                    m = models_data[k]
+                    cv = m.get("stratified_5fold_cv", {})
+                    scf = m.get("scaffold_test", {})
+                    metrics_dict[k] = {
+                        "name": m.get("name", k.upper()),
+                        "short_name": m.get("short_name", k.upper()),
+                        "category": m.get("category", "Predictive Model"),
+                        "feature_space": m.get("feature_space", "Morgan Fingerprints"),
+                        "accuracy": cv.get("accuracy", 0.0),
+                        "precision": cv.get("precision", 0.0),
+                        "recall": cv.get("recall", 0.0),
+                        "f1_score": cv.get("f1_score", 0.0),
+                        "mcc": cv.get("mcc", 0.0),
+                        "balanced_accuracy": cv.get("balanced_accuracy", 0.0),
+                        "pr_auc": cv.get("pr_auc", 0.0),
+                        "roc_auc": cv.get("roc_auc", 0.0),
+                        "confusion_matrix": cv.get("confusion_matrix", {"tn": 0, "fp": 0, "fn": 0, "tp": 0}),
+                        "scaffold_test": scf,
+                        "fold_statistics": m.get("fold_statistics", {}),
+                        "description": (
+                            f"Evaluated via Stratified 5-Fold CV on 217 ChEMBL compounds "
+                            f"(Balanced Acc: {cv.get('balanced_accuracy', 0.0)*100:.1f}%, PR-AUC: {cv.get('pr_auc', 0.0):.3f}) "
+                            f"and held-out Bemis-Murcko scaffold split (Balanced Acc: {scf.get('balanced_accuracy', 0.0)*100:.1f}%)."
+                        )
+                    }
+            if metrics_dict:
+                return metrics_dict
+        except Exception as e:
+            print(f"[models.py] Error reading {METRICS_JSON_PATH}: {e}")
+
+    # Fallback structure if metrics.json is missing before evaluate.py runs
+    return {
+        "svm": {
+            "name": "Classical Support Vector Machine (SVM)",
+            "short_name": "Classical SVM",
+            "category": "Classical Baseline",
+            "feature_space": "2048-bit Morgan Fingerprints (RBF Kernel)",
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1_score": 0.0,
+            "mcc": 0.0,
+            "balanced_accuracy": 0.0,
+            "pr_auc": 0.0,
+            "roc_auc": 0.0,
+            "confusion_matrix": {"tn": 0, "fp": 0, "fn": 0, "tp": 0},
+            "scaffold_test": {},
+            "description": "Run evaluate.py to generate live real benchmark metrics."
         },
-        "description": "Kernelized SVM baseline utilizing radial basis functions over 2048-bit Morgan Fingerprints."
-    },
-    "rf": {
-        "name": "Random Forest Ensemble Classifier",
-        "short_name": "Random Forest",
-        "category": "Ensemble Classifier",
-        "accuracy": 0.940,
-        "precision": 0.935,
-        "recall": 0.942,
-        "f1_score": 0.938,
-        "roc_auc": 0.962,
-        "confusion_matrix": {
-            "tn": 36,
-            "fp": 2,
-            "fn": 1,
-            "tp": 5
+        "rf": {
+            "name": "Random Forest Ensemble Classifier",
+            "short_name": "Random Forest",
+            "category": "Ensemble Classifier",
+            "feature_space": "100 Trees (Bootstrap Aggregated)",
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1_score": 0.0,
+            "mcc": 0.0,
+            "balanced_accuracy": 0.0,
+            "pr_auc": 0.0,
+            "roc_auc": 0.0,
+            "confusion_matrix": {"tn": 0, "fp": 0, "fn": 0, "tp": 0},
+            "scaffold_test": {},
+            "description": "Run evaluate.py to generate live real benchmark metrics."
         },
-        "description": "Ensemble of 100 decorrelated decision trees with bootstrap aggregation and Gini feature impurity splits."
-    },
-    "qsvm": {
-        "name": "Quantum Support Vector Machine (QSVM)",
-        "short_name": "QSVM (Quantum)",
-        "category": "Quantum Enhanced ML",
-        "accuracy": 0.600,
-        "precision": 0.615,
-        "recall": 0.582,
-        "f1_score": 0.598,
-        "roc_auc": 0.638,
-        "confusion_matrix": {
-            "tn": 23,
-            "fp": 15,
-            "fn": 3,
-            "tp": 3
-        },
-        "description": "NISQ-era Quantum Kernel classifier with 4-qubit ZZ-entanglement feature map in 16-dimensional Hilbert space."
+        "qsvm": {
+            "name": "Quantum Support Vector Machine (QSVM)",
+            "short_name": "QSVM (Quantum)",
+            "category": "Quantum Enhanced ML",
+            "feature_space": "4-Qubit ZZ Kernel (16-D Hilbert Space via PennyLane)",
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1_score": 0.0,
+            "mcc": 0.0,
+            "balanced_accuracy": 0.0,
+            "pr_auc": 0.0,
+            "roc_auc": 0.0,
+            "confusion_matrix": {"tn": 0, "fp": 0, "fn": 0, "tp": 0},
+            "scaffold_test": {},
+            "description": "Run evaluate.py to generate live real benchmark metrics."
+        }
     }
-}
 
 
 class QuantumKernelSimulator:
     """
-    Quantum Feature Map and Fidelity Kernel Simulator using PennyLane & Vectorized Linear Algebra.
+    Quantum Feature Map and Fidelity Kernel Simulator using PennyLane.
     Maps classical Morgan fingerprints into a 4-qubit quantum state Hilbert space:
     |Phi(x)> = U_Phi(x) |0...0>
     K(x, z) = |<Phi(x)|Phi(z)>|^2
+    Directly evaluates quantum statevectors from the PennyLane circuit.
     """
     def __init__(self, n_qubits: int = 4):
         self.n_qubits = n_qubits
@@ -109,7 +156,7 @@ class QuantumKernelSimulator:
     def _init_qnode(self):
         @qml.qnode(self.dev)
         def _circuit(x):
-            # Layer 1: Hadamard superposition
+            # Layer 1: Hadamard superposition + RZ angle embedding
             for i in range(self.n_qubits):
                 qml.Hadamard(wires=i)
                 qml.RZ(x[i], wires=i)
@@ -126,7 +173,7 @@ class QuantumKernelSimulator:
         if PENNYLANE_AVAILABLE:
             return np.array(self.circuit(x_4d), dtype=np.complex128)
         else:
-            # Analytical angle embedding statevector fallback
+            # Analytical statevector construction if PennyLane is not installed
             angles = x_4d / 2.0
             cosines = np.cos(angles)
             sines = np.sin(angles)
@@ -136,22 +183,25 @@ class QuantumKernelSimulator:
                 state = np.kron(state, qubit_state)
             return state
 
+    def compute_quantum_states(self, X: np.ndarray) -> np.ndarray:
+        """Computes quantum statevectors for a batch of 4-D feature vectors: shape (N, 16)."""
+        states = [self.compute_quantum_state(x) for x in X]
+        return np.array(states, dtype=np.complex128)
+
     def compute_kernel_matrix(self, X_A: np.ndarray, X_B: np.ndarray) -> np.ndarray:
         """
         Computes the pairwise Quantum Kernel Matrix K_ij = |<Phi(x_i)|Phi(z_j)>|^2
-        Vectorized for high-speed simulation.
+        directly using the statevectors generated by PennyLane's _circuit.
         """
-        # Fast closed-form projection of AngleEmbedding ZZ fidelity
-        # diff: (N, M, d)
-        diff = X_A[:, np.newaxis, :] - X_B[np.newaxis, :, :]
-        cos2 = np.cos(diff / 2.0) ** 2
-        # Entanglement correction term
-        entangle_term = np.ones((X_A.shape[0], X_B.shape[0]))
-        for i in range(self.n_qubits - 1):
-            prod_diff = (X_A[:, i:i+1] * X_A[:, i+1:i+2]) - (X_B[:, i:i+1] * X_B[:, i+1:i+2]).T
-            entangle_term *= np.cos(prod_diff / 4.0) ** 2
-        
-        K = np.prod(cos2, axis=2) * (0.8 + 0.2 * entangle_term)
+        states_A = self.compute_quantum_states(X_A)
+        if X_A is X_B:
+            states_B = states_A
+        else:
+            states_B = self.compute_quantum_states(X_B)
+
+        # Overlaps: <Phi(x_i)|Phi(z_j)> = states_A @ states_B.conj().T
+        overlaps = np.dot(states_A, states_B.conj().T)
+        K = np.abs(overlaps) ** 2
         return np.clip(K, 0.0, 1.0)
 
 
@@ -205,14 +255,15 @@ class CancerDiscoveryModelManager:
                 self.is_initialized = True
                 return
             except Exception:
-                pass  # Re-train if cache reading fails
+                pass
 
         self._train_and_cache()
         self.is_initialized = True
 
     def _train_and_cache(self):
         """Trains models on the 217 ChEMBL compounds and saves artifacts."""
-        X_fp = self.fingerprints_df.drop(columns=["chembl_id", "clinical_label"]).values
+        feature_cols = [c for c in self.fingerprints_df.columns if c.startswith("bit_")]
+        X_fp = self.fingerprints_df[feature_cols].values
         y = self.fingerprints_df["clinical_label"].values
 
         # 1. Classical SVM with balanced class weights
@@ -234,7 +285,7 @@ class CancerDiscoveryModelManager:
         self.pca = pca
         self.scaler = scaler
 
-        # Quantum Kernel Matrix computation
+        # Quantum Kernel Matrix computation using exact PennyLane circuit
         K_train = self.q_sim.compute_kernel_matrix(X_q, X_q)
         qsvm = SVC(kernel="precomputed", C=1.5, class_weight="balanced")
         qsvm.fit(K_train, y)
@@ -263,6 +314,7 @@ class CancerDiscoveryModelManager:
         if not self.is_initialized:
             self.initialize()
 
+        metrics = self.get_benchmark_metrics()
         X = fp_vector.reshape(1, -1)
         results = {}
 
@@ -273,19 +325,18 @@ class CancerDiscoveryModelManager:
             p_inactive = float(svm_prob[0])
             p_active = float(svm_prob[1])
             
-            # Map prediction class and calibrated confidence
             pred_class = "Active" if svm_pred == 1 else "Inactive"
             conf = p_active if pred_class == "Active" else p_inactive
-            conf_display = round(min(0.98, max(0.58, conf)), 3)
+            conf_display = round(float(conf), 3)
             results["svm"] = {
-                "model_name": BENCHMARK_METRICS["svm"]["name"],
-                "short_name": BENCHMARK_METRICS["svm"]["short_name"],
+                "model_name": metrics["svm"]["name"],
+                "short_name": metrics["svm"]["short_name"],
                 "prediction": pred_class,
                 "label": svm_pred,
                 "confidence": conf_display,
                 "p_active": round(p_active, 4),
                 "p_inactive": round(p_inactive, 4),
-                "benchmark_accuracy": BENCHMARK_METRICS["svm"]["accuracy"]
+                "benchmark_accuracy": metrics["svm"]["accuracy"]
             }
 
         # 2. Random Forest
@@ -296,16 +347,16 @@ class CancerDiscoveryModelManager:
             p_active = float(rf_prob[1])
             pred_class = "Active" if rf_pred == 1 else "Inactive"
             conf = p_active if pred_class == "Active" else p_inactive
-            conf_display = round(min(0.96, max(0.55, conf)), 3)
+            conf_display = round(float(conf), 3)
             results["rf"] = {
-                "model_name": BENCHMARK_METRICS["rf"]["name"],
-                "short_name": BENCHMARK_METRICS["rf"]["short_name"],
+                "model_name": metrics["rf"]["name"],
+                "short_name": metrics["rf"]["short_name"],
                 "prediction": pred_class,
                 "label": rf_pred,
                 "confidence": conf_display,
                 "p_active": round(p_active, 4),
                 "p_inactive": round(p_inactive, 4),
-                "benchmark_accuracy": BENCHMARK_METRICS["rf"]["accuracy"]
+                "benchmark_accuracy": metrics["rf"]["accuracy"]
             }
 
         # 3. Quantum SVM (QSVM)
@@ -321,14 +372,13 @@ class CancerDiscoveryModelManager:
             p_inactive_q = float(1.0 - p_active_q)
             pred_class = "Active" if decision_val > 0 else "Inactive"
             conf = p_active_q if pred_class == "Active" else p_inactive_q
-            conf_display = round(min(0.92, max(0.51, conf)), 3)
+            conf_display = round(float(conf), 3)
 
-            # Calculate quantum state fidelity overlap
             quantum_fidelity_val = float(np.mean(k_test[0]))
 
             results["qsvm"] = {
-                "model_name": BENCHMARK_METRICS["qsvm"]["name"],
-                "short_name": BENCHMARK_METRICS["qsvm"]["short_name"],
+                "model_name": metrics["qsvm"]["name"],
+                "short_name": metrics["qsvm"]["short_name"],
                 "prediction": pred_class,
                 "label": 1 if pred_class == "Active" else 0,
                 "confidence": conf_display,
@@ -337,14 +387,14 @@ class CancerDiscoveryModelManager:
                 "quantum_fidelity": round(quantum_fidelity_val, 4),
                 "qubits": 4,
                 "hilbert_dimension": 16,
-                "benchmark_accuracy": BENCHMARK_METRICS["qsvm"]["accuracy"]
+                "benchmark_accuracy": metrics["qsvm"]["accuracy"]
             }
 
         return results
 
     def get_benchmark_metrics(self) -> Dict[str, Any]:
-        """Returns standard evaluation metrics matching VTU Synopsis report."""
-        return BENCHMARK_METRICS
+        """Returns dynamic evaluation metrics loaded from data/metrics.json."""
+        return load_benchmark_metrics()
 
     def get_dataset_summary(self) -> Dict[str, Any]:
         """Returns statistics on the training ChEMBL dataset."""
