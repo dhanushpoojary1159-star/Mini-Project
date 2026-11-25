@@ -1,9 +1,10 @@
 {
   "metadata": {
-    "evaluation_timestamp": "2026-11-19T15:38:27.183645",
+    "evaluation_timestamp": "2026-11-25T23:28:41.178443",
     "total_compounds": 217,
     "active_compounds": 29,
     "inactive_compounds": 188,
+    "split_evaluated": "both",
     "dataset_source": "ChEMBL Anticancer Bioactivity Subset (217 Compounds)",
     "leakage_audit": "PASS: Feature space strictly limited to 2048-bit Morgan Fingerprints. Zero clinical or assay metadata in X.",
     "quantum_fidelity": "Exact PennyLane 4-qubit ZZ-entanglement statevector kernel"
@@ -79,6 +80,22 @@
           "fn": 11,
           "tp": 0
         }
+      },
+      "random_split_test": {
+        "accuracy": 0.8636,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1_score": 0.0,
+        "mcc": 0.0,
+        "balanced_accuracy": 0.5,
+        "pr_auc": 0.2044,
+        "roc_auc": 0.4956,
+        "confusion_matrix": {
+          "tn": 38,
+          "fp": 0,
+          "fn": 6,
+          "tp": 0
+        }
       }
     },
     "rf": {
@@ -149,6 +166,22 @@
           "tn": 33,
           "fp": 0,
           "fn": 11,
+          "tp": 0
+        }
+      },
+      "random_split_test": {
+        "accuracy": 0.8636,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1_score": 0.0,
+        "mcc": 0.0,
+        "balanced_accuracy": 0.5,
+        "pr_auc": 0.2589,
+        "roc_auc": 0.6579,
+        "confusion_matrix": {
+          "tn": 38,
+          "fp": 0,
+          "fn": 6,
           "tp": 0
         }
       }
@@ -223,13 +256,48 @@
           "fn": 2,
           "tp": 9
         }
+      },
+      "random_split_test": {
+        "accuracy": 0.5682,
+        "precision": 0.1176,
+        "recall": 0.3333,
+        "f1_score": 0.1739,
+        "mcc": -0.0433,
+        "balanced_accuracy": 0.4693,
+        "pr_auc": 0.3446,
+        "roc_auc": 0.5746,
+        "confusion_matrix": {
+          "tn": 23,
+          "fp": 15,
+          "fn": 4,
+          "tp": 2
+        }
       }
     }
   },
   "scaffold_split_details": {
     "train_size": 173,
     "test_size": 44,
-    "scaffold_algorithm": "Bemis-Murcko MurckoScaffoldSmiles"
+    "scaffold_algorithm": "Bemis-Murcko MurckoScaffoldSmiles",
+    "scaffold_overlap_analysis": {
+      "train_unique_scaffolds": 150,
+      "test_unique_scaffolds": 32,
+      "shared_scaffolds_count": 0,
+      "shared_scaffolds_pct": 0.0,
+      "leakage_risk": "ZERO (Disjoint chemotypes)"
+    }
+  },
+  "random_split_details": {
+    "train_size": 173,
+    "test_size": 44,
+    "split_algorithm": "Stratified train_test_split (random_state=42)",
+    "scaffold_overlap_analysis": {
+      "train_unique_scaffolds": 144,
+      "test_unique_scaffolds": 42,
+      "shared_scaffolds_count": 4,
+      "shared_scaffolds_pct": 9.52,
+      "leakage_risk": "HIGH"
+    }
   },
   "out_of_fold_predictions": [
     {

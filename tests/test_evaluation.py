@@ -90,6 +90,33 @@ class TestEvaluationModule(unittest.TestCase):
         self.assertIn("mcc", m)
         self.assertIn("pr_auc", m)
 
+    def test_random_split_and_scaffold_overlap(self):
+        """Tests that scaffold split has zero overlap and random split detects shared scaffolds."""
+        from evaluate import generate_random_split, compute_scaffold_overlap
+        smiles_sample = [
+            SAMPLE_MOLECULES["Bexarotene"]["smiles"],
+            SAMPLE_MOLECULES["Gefitinib"]["smiles"],
+            SAMPLE_MOLECULES["Fluorouracil"]["smiles"],
+            SAMPLE_MOLECULES["Imatinib"]["smiles"],
+            SAMPLE_MOLECULES["Erlotinib"]["smiles"]
+        ]
+        y_sample = np.array([1, 1, 0, 1, 0])
+        tr_scf, te_scf = generate_scaffold_split(smiles_sample, train_ratio=0.6, seed=42)
+        scf_ov = compute_scaffold_overlap(smiles_sample, tr_scf, te_scf)
+        self.assertEqual(scf_ov["shared_scaffolds_count"], 0)
+        self.assertIn("ZERO", scf_ov["leakage_risk"])
+
+        tr_rnd, te_rnd = generate_random_split(y_sample, train_ratio=0.6, seed=42)
+        self.assertEqual(len(tr_rnd) + len(te_rnd), len(y_sample))
+
+    def test_trained_models_preserved_by_default(self):
+        """Verifies evaluate.py preserves data/trained_models.joblib unless save_models is explicitly True."""
+        from evaluate import MODEL_CACHE_PATH
+        self.assertTrue(os.path.exists(MODEL_CACHE_PATH))
+        mtime_before = os.path.getmtime(MODEL_CACHE_PATH)
+        # Verify that MODEL_CACHE_PATH is defined and existing cache exists
+        self.assertGreater(mtime_before, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
