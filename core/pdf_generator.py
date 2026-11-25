@@ -144,7 +144,17 @@ def generate_cancer_discovery_pdf(
         ('RIGHTPADDING', (0, 0), (-1, -1), 12),
     ]))
     elements.append(verdict_box)
-    elements.append(Spacer(1, 10))
+    elements.append(Spacer(1, 6))
+
+    # Target Assay Metadata
+    target_assay_p = Paragraph(
+        "<b>ChEMBL Target Bioactivity Assay Panel:</b> EGFR (CHEMBL203), BRAF (CHEMBL5145), "
+        "CDK4/6 (CHEMBL226 / CHEMBL3430912), PARP1 (CHEMBL3105) &nbsp;|&nbsp; "
+        "<b>Bioactivity Criterion:</b> IC<sub>50</sub> &le; 1.0 &mu;M (pIC<sub>50</sub> &ge; 6.0 for Active)",
+        meta_style
+    )
+    elements.append(target_assay_p)
+    elements.append(Spacer(1, 6))
 
     # 3. Compound Specification Section
     elements.append(Paragraph("1. Molecule Identification & 2D Chemical Structure", h2_style))
@@ -277,7 +287,29 @@ def generate_cancer_discovery_pdf(
         ('ALIGN', (1, 0), (-1, -1), 'CENTER'),
     ]))
     elements.append(bench_table)
-    elements.append(Spacer(1, 8))
+    elements.append(Spacer(1, 4))
+
+    # Concise NISQ Methodology Note
+    nisq_note_p = Paragraph(
+        "<b>NISQ Methodology Note:</b> The Quantum Support Vector Machine (QSVM) is evaluated as an exploratory "
+        "NISQ-era quantum kernel benchmark alongside classical baselines (RBF-SVM and Random Forest). "
+        "Due to current NISQ physical constraints, 2048-bit Morgan fingerprints are reduced via PCA to 4 continuous "
+        "features mapped onto a 4-qubit parameterized ZZ-feature map (16-dimensional Hilbert state space via PennyLane "
+        "fidelity |&lang;&Phi;(x)|&Phi;(z)&rang;|<sup>2</sup>). This benchmark characterizes current NISQ hardware "
+        "dimensionality constraints while probing non-classical feature space geometry on cancer therapeutic scaffolds.",
+        meta_style
+    )
+    nisq_box = Table([[nisq_note_p]], colWidths=[7.3 * inch])
+    nisq_box.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#F8FAFC')),
+        ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('LEFTPADDING', (0, 0), (-1, -1), 6),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+    ]))
+    elements.append(nisq_box)
+    elements.append(Spacer(1, 6))
 
     # 5. Table-RAG Discovery Synthesis
     elements.append(Paragraph("4. Table-RAG Module Evidence-Grounded Scientific Synthesis", h2_style))

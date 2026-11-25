@@ -210,16 +210,24 @@ with st.sidebar:
     )
 
     st.markdown("---")
-    st.markdown("### Dataset Summary")
+    st.markdown("### Dataset & Assay Summary")
     summary = model_mgr.get_dataset_summary()
     st.markdown(f"""
-    - **Training Dataset:** ChEMBL Anticancer
-    - **Total Compounds:** `{summary['total_compounds']}`
-    - **Active Oncology Molecules:** `{summary['active_compounds']}`
-    - **Control Molecules:** `{summary['inactive_compounds']}`
+    - **Target Oncology Panel:**
+      - EGFR (`CHEMBL203`), BRAF (`CHEMBL5145`)
+      - CDK4 (`CHEMBL226`), CDK6 (`CHEMBL3430912`), PARP1 (`CHEMBL3105`)
+    - **Bioactivity Criterion:** $\\text{{IC}}_{{50}} \\le 1.0\\,\\mu\\text{{M}} \\iff p\\text{{IC}}_{{50}} \\ge 6.0$
+    - **Total Compounds:** `{summary['total_compounds']}` (`{summary['active_compounds']}` Active, `{summary['inactive_compounds']}` Inactive)
     - **Fingerprint Encoding:** 2048-bit Morgan (ECFP4)
-    - **Quantum Circuit:** 4-Qubit Parameterized ZZ Kernel
+    - **Quantum Circuit:** 4-Qubit Parameterized ZZ Kernel (16-D Hilbert Space)
     """)
+
+    with st.expander("🔬 NISQ Methodology Note", expanded=False):
+        st.markdown("""
+        **NISQ Quantum Kernel Benchmark:**  
+        The Quantum Support Vector Machine (QSVM) is evaluated as an exploratory NISQ-era quantum kernel benchmark alongside classical baselines (RBF-SVM and Random Forest). 
+        To operate within current NISQ hardware limits, 2048-bit fingerprints are compressed via PCA to 4 qubits ($2^4 = 16$-dimensional Hilbert space), characterizing quantum kernel geometry and minority-class sensitivity on oncology data.
+        """)
 
 
 # ----------------- Main Tabs ----------------- #
@@ -428,6 +436,17 @@ with tab2:
     st.markdown("#### Objective 3: Comparative Model Evaluation Metrics")
     st.caption("Empirical performance benchmarks loaded dynamically from `data/metrics.json` (Stratified 5-Fold Cross-Validation and Bemis-Murcko Scaffold Split with Zero Metadata Leakage).")
 
+    st.info(
+        "**Target Assay Context:** Classifiers are evaluated against validated ChEMBL oncological bioactivity assays: "
+        "EGFR (Target ID: `CHEMBL203`), BRAF (`CHEMBL5145`), CDK4 (`CHEMBL226`), CDK6 (`CHEMBL3430912`), and PARP1 (`CHEMBL3105`) "
+        "under standard bioactivity thresholds ($p\\text{IC}_{50} \\ge 6.0 \\iff \\text{IC}_{50} \\le 1.0\\,\\mu\\text{M}$ for Active)."
+    )
+
+    st.markdown("""
+    > **NISQ Methodology Note:** The Quantum Support Vector Machine (QSVM) is evaluated as an exploratory NISQ-era quantum kernel benchmark alongside classical baselines (RBF-SVM and Random Forest). 
+    > Compressing 2048-bit Morgan fingerprints to 4 principal components for a 4-qubit parameterized ZZ-feature map ($2^4 = 16$-dimensional Hilbert state space via PennyLane fidelity $|\\langle\\Phi(x)|\\Phi(z)\\rangle|^2$) reflects realistic physical hardware limits of the current NISQ era, establishing an empirical baseline for quantum machine learning in cancer therapeutics discovery.
+    """)
+
     bm = model_mgr.get_benchmark_metrics()
 
     # 1. Stratified 5-Fold Cross Validation Table
@@ -514,6 +533,17 @@ with tab2:
 with tab3:
     st.markdown("#### ChEMBL Anticancer Training Dataset Reference")
     st.caption("Reference cohort of 217 compounds collected from ChEMBL public repository used to train and evaluate the classifiers.")
+
+    st.markdown("""
+    ##### Validated ChEMBL Target Bioactivity Panel
+    The reference dataset indexes compounds characterized across primary cancer targets:
+    - **EGFR (Epidermal Growth Factor Receptor)** — ChEMBL Target ID: `CHEMBL203` (Non-Small Cell Lung Cancer, Glioblastoma)
+    - **BRAF (Serine/Threonine-Protein Kinase B-Raf)** — ChEMBL Target ID: `CHEMBL5145` (Melanoma, Colorectal Carcinoma)
+    - **CDK4 (Cyclin-Dependent Kinase 4)** — ChEMBL Target ID: `CHEMBL226` (Breast Cancer, Liposarcoma)
+    - **CDK6 (Cyclin-Dependent Kinase 6)** — ChEMBL Target ID: `CHEMBL3430912` (Hematologic Malignancies)
+    - **PARP1 (Poly [ADP-ribose] Polymerase 1)** — ChEMBL Target ID: `CHEMBL3105` (BRCA1/2-deficient Tumors)
+    - **Bioactivity Standard:** Active: $\\text{IC}_{50} \\le 1.0\\,\\mu\\text{M} \\iff p\\text{IC}_{50} \\ge 6.0$; Inactive: $\\text{IC}_{50} > 10.0\\,\\mu\\text{M}$.
+    """)
 
     dataset_df = model_mgr.dataset_df
     if dataset_df is not None:
