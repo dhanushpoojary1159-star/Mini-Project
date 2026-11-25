@@ -92,10 +92,12 @@ A critical inquiry in this project is understanding why the **Quantum Support Ve
 - **Splitting Rigor:** 
   - *Stratified 5-Fold Cross-Validation:* Folds maintain identical active/inactive ratios (13.4% active, 86.6% inactive). In every fold, PCA and MinMaxScaler are fitted strictly on $X_{\text{train}}$ and transformed on $X_{\text{val}}$ (guaranteeing zero data snooping).
   - *Bemis-Murcko Scaffold Split (80/20):* Compounds are clustered by core molecular chemotypes (`MurckoScaffoldSmiles`), verifying that models generalize across completely unseen scaffold families rather than memorizing structurally identical analogs.
-- **Confidence Computation:**
-  - *Classical SVM:* Uses Platt scaling (`predict_proba(X)`), deriving calibrated probabilities $p_{\text{active}}$ and $p_{\text{inactive}}$ from logistic sigmoid fits over RBF margins; confidence is $\max(p_{\text{active}}, p_{\text{inactive}})$.
-  - *QSVM:* Evaluates kernel overlaps against extracted support vectors, computes the continuous quantum margin $d(x) = \sum_j \alpha_j y_j K(x_q, sv_j) + b$, and maps it through a calibrated logistic function:
+- **Confidence Score Computation Across All 3 Architectures:**
+  - *Classical SVM (`core/models.py`):* Uses Platt scaling (`predict_proba(X)`), fitting a univariate logistic sigmoid over RBF decision margins $P(y=1|x) = 1 / (1 + \exp(A \cdot f(x) + B))$. Confidence is $\max(p_{\text{active}}, p_{\text{inactive}})$.
+  - *Random Forest (`core/models.py`):* Evaluates empirical ensemble voting frequencies across $B = 100$ decorrelated decision trees via `predict_proba(X)`: $P(y=c|x) = \frac{1}{B} \sum_{b=1}^{B} \mathbb{I}(h_b(x) = c)$. Confidence is $\max(p_{\text{active}}, p_{\text{inactive}})$.
+  - *QSVM (`core/models.py`):* Evaluates quantum fidelity kernel vector against extracted support vectors, computes the continuous quantum margin $d(x) = \sum_{j=1}^{m} \alpha_j y_j K_Q(x_q, sv_j) + b$, and maps it through a calibrated logistic function:
     $$p_{\text{active}} = \frac{1}{1 + e^{-1.8 \cdot d(x)}}, \quad \text{confidence} = \max(p_{\text{active}}, 1 - p_{\text{active}})$$
+    Also outputs average quantum fidelity overlap $\overline{K_Q} = \frac{1}{m}\sum_j K_Q(x_q, sv_j)$ and Hilbert space dimensions (4 qubits, 16-D).
 
 ### 4. Summary: Accuracy vs. Minority-Class Recovery
 | Metric / Feature | Classical SVM (RBF) | Quantum SVM (4-Qubit ZZ Kernel) |
@@ -109,6 +111,47 @@ A critical inquiry in this project is understanding why the **Quantum Support Ve
 | **Scaffold Test PR-AUC** | 0.235 | **0.370** |
 
 **Conclusion:** The classical SVM's higher raw accuracy (~86–96%) is partly an artifact of severe class imbalance (86.6% inactive), causing it to default to the majority class. The QSVM's ~60% accuracy is the direct physical consequence of the **NISQ 4-qubit / 16-dimensional bottleneck** ($2048 \to 4 \to 16$). However, the non-classical geometry of the quantum feature map provides superior sensitivity to active oncological chemotypes, achieving significantly higher **Balanced Accuracy (60.6%)**, **Recall (81.8%)**, and **PR-AUC (0.370)** on unseen molecular scaffolds.
+
+---
+
+## 🎯 ChEMBL Cancer Targets & Bioactivity Thresholds ($\text{IC}_{50}$ / $\text{EC}_{50}$)
+
+To avoid the regulatory biases of clinical progression metrics (`Max Phase`), ground truth labels are formalized in [`docs/bioactivity_label_proposal.md`](file:///C:/Users/Kaushal%20V/projects/Miniproject/docs/bioactivity_label_proposal.md) around target-specific in vitro dose-response assays from ChEMBL:
+
+### 1. Specific Oncological Kinase Panel
+- **EGFR (Epidermal Growth Factor Receptor):** ChEMBL Target ID **`CHEMBL203`** (Non-Small Cell Lung Cancer, Glioblastoma).
+- **BRAF (Serine/threonine-protein kinase B-raf):** ChEMBL Target ID **`CHEMBL5145`** (Melanoma, Colorectal).
+- **CDK4 & CDK6 (Cyclin-Dependent Kinases 4/6):** ChEMBL Target IDs **`CHEMBL226`** & **`CHEMBL3430912`** (HR+ Breast Cancer).
+- **PARP1 (Poly [ADP-ribose] polymerase 1):** ChEMBL Target ID **`CHEMBL3105`** (BRCA-mutated Breast & Ovarian Cancer).
+- **Cellular Screening:** NCI-60 human tumor cell line growth inhibition ($GI_{50}$).
+
+### 2. Standardized Bioactivity Metric ($p\text{IC}_{50}$)
+Assay values ($IC_{50}$, $EC_{50}$, $K_i$) are standardized through logarithmic transformation:
+$$p\text{IC}_{50} = -\log_{10}(\text{IC}_{50} \text{ [M]}) = 9 - \log_{10}(\text{IC}_{50} \text{ [nM]})$$
+
+### 3. Classification Decision Boundaries
+- **Active ($y = 1$):** $\text{IC}_{50} \le 1.0\,\mu\text{M} \iff p\text{IC}_{50} \ge 6.0$ ($1000\,\text{nM}$) in strict medicinal chemistry screening (or $\le 10\,\mu\text{M} \iff p\text{IC}_{50} \ge 5.0$ in HTS).
+- **Inactive ($y = 0$):** $\text{IC}_{50} > 10.0\,\mu\text{M} \iff p\text{IC}_{50} < 5.0$ ($> 10,000\,\text{nM}$).
+- **Buffer / Exclusion Zone:** $5.0 < p\text{IC}_{50} < 6.0$ ($1\,\mu\text{M} < \text{IC}_{50} < 10\,\mu\text{M}$) compounds are held out from binary classification to prevent ambiguous borderline assay noise from degrading classifier boundaries.
+
+---
+
+## 🛡️ Anti-Hallucination Architecture in Table-RAG (`core/rag_engine.py`)
+
+Unlike open-ended generative AI chatbots that hallucinate non-existent SMILES, fictitious molecular weights, or arbitrary potency values, this platform prevents chemical hallucinations through **five deterministic layers**:
+
+1. **Table-RAG Grounded on Structured Evidence (No Unconstrained LLM Generation):**
+   `rag_engine.py` operates as an evidence-bounded **Table-RAG** system over structured `pandas.DataFrame` records. Summaries, candidate rankings, and statistical distributions are synthesized strictly from retrieved database rows.
+2. **Strict Pre-Screening Chemical Cross-Verification (`core/chemistry.py`):**
+   Before any molecule enters the RAG repository, RDKit verifies chemical syntax, atom valences, and ring closures. The chemical name is resolved against a verified registry (`KNOWN_MOLECULES_REGISTRY`) and PubChem. If the user-provided SMILES does not match the canonical structure of the compound ($\text{Tanimoto Similarity} < 0.95$), the request is rejected immediately with an HTTP 400 error.
+3. **Deterministic Physicochemical Calculation via RDKit C++ Kernel:**
+   Molecular weight, AlogP, TPSA, HBD, HBA, and Lipinski Rule of 5 violations are computed deterministically via exact RDKit functions (`Descriptors.MolWt`, `Descriptors.MolLogP`, `Descriptors.TPSA`). No physical property is ever estimated by a language model.
+4. **Zero Fake Data / Zero Random Numbers:**
+   Legacy synthetic confidences and `np.random` calls have been completely eliminated. Baseline records pre-seeded into `rag_engine` are loaded directly from the real out-of-fold predictions produced by `evaluate.py` in `data/metrics.json`.
+5. **Multi-Model Consensus & Transparent Divergence Reporting:**
+   Candidate activity classifications require majority consensus ($\ge 2$ of 3 models voting Active). When the 4-qubit QSVM diverges from Classical SVM due to finite Hilbert space projection, `rag_engine.py` explicitly surfaces a diagnostic note highlighting the quantum vs. classical divergence rather than concealing contradictory predictions.
+
+> 📚 For comprehensive Viva-Voce preparation, architectural derivations, and examiner Q&A, refer to [`docs/VIVA_AND_BENCHMARK_NOTES.md`](file:///C:/Users/Kaushal%20V/projects/Miniproject/docs/VIVA_AND_BENCHMARK_NOTES.md).
 
 ---
 
@@ -146,7 +189,8 @@ Miniproject/
 │   └── trained_models.joblib   # Serialized trained model weights & PCA scalers
 │
 ├── docs/                       # Formal Academic & Scientific Proposals
-│   └── bioactivity_label_proposal.md # Proposal for ChEMBL IC50/pIC50 bioactivity labels
+│   ├── bioactivity_label_proposal.md # Proposal for ChEMBL IC50/pIC50 bioactivity labels
+│   └── VIVA_AND_BENCHMARK_NOTES.md   # Comprehensive Viva-Voce defense notes & examiner Q&A
 │
 └── tests/                      # Full 28-Test Test Suite
     ├── __init__.py
