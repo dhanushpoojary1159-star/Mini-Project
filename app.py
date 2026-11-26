@@ -1,6 +1,6 @@
 """
 Quantum Enhanced Machine Learning for Accelerated Cancer Therapeutics Discovery
-Interactive Web Application Prototype
+Interactive Computational Screening Workstation
 VTU Mini Project — Department of Information Science & Engineering, Canara Engineering College
 """
 
@@ -44,10 +44,10 @@ st.set_page_config(
     page_title="Quantum Cancer Therapeutics Discovery",
     page_icon="🧬",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="collapsed"
 )
 
-# ----------------- Clean & Professional Medical/Scientific Styling ----------------- #
+# ----------------- Clean & Professional Medical/Lab Styling ----------------- #
 st.markdown("""
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
@@ -65,91 +65,121 @@ st.markdown("""
     /* Main Header */
     .app-header {
         background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
-        border-radius: 10px;
-        padding: 22px 28px;
+        border-radius: 8px;
+        padding: 16px 22px;
         color: #FFFFFF;
-        margin-bottom: 20px;
+        margin-bottom: 14px;
         border-left: 5px solid #0284C7;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
     }
     .app-title {
-        font-size: 22px;
+        font-size: 20px;
         font-weight: 700;
         letter-spacing: -0.01em;
         margin: 0;
         color: #FFFFFF;
     }
     .app-subtitle {
-        font-size: 13.5px;
+        font-size: 13px;
         color: #94A3B8;
-        margin: 4px 0 0 0;
+        margin: 3px 0 0 0;
         font-weight: 400;
     }
     .app-institution {
-        font-size: 12px;
+        font-size: 11.5px;
         color: #CBD5E1;
-        margin-top: 6px;
+        margin-top: 4px;
     }
 
     /* Verdict Banners */
     .verdict-active {
         background-color: #ECFDF5;
         border: 2px solid #10B981;
-        border-radius: 10px;
-        padding: 18px 22px;
-        margin: 16px 0;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-bottom: 12px;
     }
     .verdict-inactive {
         background-color: #FEF2F2;
         border: 2px solid #EF4444;
-        border-radius: 10px;
-        padding: 18px 22px;
-        margin: 16px 0;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-bottom: 12px;
     }
     .verdict-title-active {
-        font-size: 20px;
+        font-size: 16px;
         font-weight: 800;
         color: #047857;
-        margin: 0 0 4px 0;
+        margin: 0 0 2px 0;
     }
     .verdict-title-inactive {
-        font-size: 20px;
+        font-size: 16px;
         font-weight: 800;
         color: #B91C1C;
-        margin: 0 0 4px 0;
+        margin: 0 0 2px 0;
     }
     .verdict-desc {
-        font-size: 14px;
+        font-size: 12.5px;
         color: #334155;
         margin: 0;
-        line-height: 1.5;
+        line-height: 1.4;
     }
 
-    /* Clean Input Fields */
-    .stTextInput>div>div>input, .stTextArea>div>div>textarea, .stSelectbox>div>div {
+    /* Tabs Customization */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        border-bottom: 2px solid #E2E8F0;
+        margin-bottom: 14px;
+    }
+    .stTabs [data-baseweb="tab"] {
+        font-size: 13.5px !important;
+        font-weight: 600 !important;
+        padding: 8px 16px !important;
+        color: #64748B !important;
+        border-radius: 6px 6px 0 0 !important;
+    }
+    .stTabs [aria-selected="true"] {
+        color: #0284C7 !important;
+        border-bottom: 2px solid #0284C7 !important;
         background-color: #FFFFFF !important;
-        border-radius: 6px !important;
-        border: 1px solid #CBD5E1 !important;
-        color: #0F172A !important;
+    }
+
+    /* Compact Input Bar */
+    .input-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 14px 18px 8px 18px;
+        margin-bottom: 14px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.02);
     }
 
     /* Buttons */
     .stButton>button {
         font-weight: 600 !important;
         border-radius: 6px !important;
-        padding: 8px 20px !important;
+        padding: 6px 16px !important;
     }
 
-    /* Sidebar */
-    section[data-testid="stSidebar"] {
+    /* Clean Input Fields */
+    .stTextInput>div>div>input, .stSelectbox>div>div {
         background-color: #FFFFFF !important;
-        border-right: 1px solid #E2E8F0 !important;
+        border-radius: 6px !important;
+        border: 1px solid #CBD5E1 !important;
+        color: #0F172A !important;
+        font-size: 13px !important;
     }
 </style>
 """, unsafe_allow_html=True)
 
 
-# Initialize Model Manager (Internal Inference Only)
+# Initialize Session State
+if "session_screenings" not in st.session_state:
+    st.session_state["session_screenings"] = []
+if "current_result" not in st.session_state:
+    st.session_state["current_result"] = None
+
+# Initialize Model Manager (Internal Inference Only — zero training dataset exposed)
 @st.cache_resource(show_spinner="Initializing computational models & quantum simulator...")
 def get_initialized_model_manager():
     model_manager.initialize()
@@ -158,11 +188,11 @@ def get_initialized_model_manager():
 model_mgr = get_initialized_model_manager()
 
 
-# ----------------- Top Header ----------------- #
+# ----------------- Top Header Banner ----------------- #
 st.markdown("""
 <div class="app-header">
     <h1 class="app-title">Quantum Enhanced Machine Learning for Cancer Therapeutics Discovery</h1>
-    <p class="app-subtitle">Per-Molecule Computational Screening & Bioactivity Classification Platform</p>
+    <p class="app-subtitle">Per-Molecule Computational Screening & Bioactivity Classification Workstation</p>
     <div class="app-institution">
         <b>Visvesvaraya Technological University (VTU) Mini Project</b> &bull; Department of Information Science & Engineering, Canara Engineering College
     </div>
@@ -170,73 +200,98 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# ----------------- Sidebar (Clean, Focused, Zero Dataset Exposure) ----------------- #
+# ----------------- Sidebar: 6-Stage Synopsis Methodology (No Dataset Tables) ----------------- #
 with st.sidebar:
-    st.markdown("### Model Configuration")
-    model_choice = st.radio(
-        "Predictive Architecture:",
-        options=["all", "svm", "rf", "qsvm"],
-        format_func=lambda x: {
-            "all": "All 3 Models (Consensus)",
-            "svm": "Classical Support Vector Machine",
-            "rf": "Random Forest Ensemble",
-            "qsvm": "Quantum Support Vector Machine (QSVM)"
-        }[x]
-    )
-
+    st.markdown("### 🔬 6-Stage Methodology")
+    st.markdown("""
+    **VTU Synopsis Architectural Alignment:**
+    1. **Data Curation & Validation:** Canonical SMILES sanitation & cross-verification.
+    2. **Feature Representation:** 2048-bit Morgan circular fingerprints (ECFP4) & Lipinski/Veber oral descriptors.
+    3. **Classical ML Baselines:** Balanced RBF Support Vector Machine & Random Forest Ensemble.
+    4. **Quantum Machine Learning:** 4-Qubit Parameterized ZZ-Kernel in 16-D Hilbert space via PennyLane simulation.
+    5. **Comparative Bioactivity Inference:** Multi-model consensus, hyperplane margins, and execution latency.
+    6. **Explainable Table-RAG & Reporting:** In-session evidence-grounded queries and clinical PDF export.
+    """)
     st.markdown("---")
-    st.markdown("### Molecular Screening Guide")
-    st.caption(
-        "Enter a chemical name and its corresponding SMILES string to screen for general anticancer activity. "
-        "The system validates cross-chemical consistency, extracts 2048-bit Morgan circular fingerprints, "
-        "and evaluates predictive bioactivity across classical and quantum kernel architectures."
-    )
+    st.caption("Training datasets (`data/*.csv`) are strictly encapsulated internally for model inference.")
 
 
 # =========================================================================
-# Main Page: Per-Chemical Cancer Screening & Bioactivity Analysis
+# Compact Input Header (Top Bar: Preset Dropdown + SMILES + Model Selector)
 # =========================================================================
-st.markdown("#### Molecular Input & Chemical Verification")
-st.caption("Provide the exact chemical name and valid SMILES string. Both fields are cross-verified before computational screening.")
+PRESET_OPTIONS = {
+    "-- Custom Molecule Entry --": {
+        "name": "",
+        "smiles": ""
+    },
+    "Bexarotene (Active Antineoplastic Drug)": {
+        "name": "Bexarotene",
+        "smiles": "CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C"
+    },
+    "Diacerein (Active Anticancer / IL-1 Inhibitor)": {
+        "name": "Diacerein",
+        "smiles": "CC(=O)Oc1cccc2c1C(=O)c1c(OC(C)=O)cc(C(=O)O)cc1C2=O"
+    },
+    "Aspirin (Inactive Analgesic Control)": {
+        "name": "Aspirin",
+        "smiles": "CC(=O)Oc1ccccc1C(=O)O"
+    },
+    "Paracetamol (Inactive Control)": {
+        "name": "Paracetamol",
+        "smiles": "CC(=O)Nc1ccc(O)cc1"
+    }
+}
 
-# Preset selection to assist quick evaluation
-preset_options = ["-- Custom Entry --"] + list(SAMPLE_MOLECULES.keys())
-selected_preset = st.selectbox(
-    "Pre-verified Oncology Compounds / Reference Molecules:",
-    options=preset_options,
+st.markdown('<div class="input-card">', unsafe_allow_html=True)
+
+# Preset Molecule Dropdown
+selected_preset_key = st.selectbox(
+    "Select Preset Example Molecule (2 Active Anticancer Drugs, 2 Inactive Controls) or Enter Custom:",
+    options=list(PRESET_OPTIONS.keys()),
     index=1  # Default to Bexarotene
 )
 
-if selected_preset != "-- Custom Entry --":
-    init_name = selected_preset
-    init_smiles = SAMPLE_MOLECULES[selected_preset]["smiles"]
-    preset_info = SAMPLE_MOLECULES[selected_preset]["description"]
-    st.info(f"**Reference Molecule Profile:** {preset_info}")
-else:
-    init_name = ""
-    init_smiles = ""
+preset_info = PRESET_OPTIONS[selected_preset_key]
+default_name = preset_info["name"]
+default_smiles = preset_info["smiles"]
 
-col_inp1, col_inp2 = st.columns([1, 1.8])
+# Compact Top Bar: Chemical Name, SMILES, and Predictive Architecture Selector
+col_name, col_smiles, col_model = st.columns([1.1, 2.2, 1.3])
 
-with col_inp1:
+with col_name:
     mol_name_input = st.text_input(
-        "Molecule Name:",
-        value=init_name,
-        placeholder="e.g. Bexarotene, Gefitinib, Fluorouracil"
+        "Chemical Name:",
+        value=default_name,
+        placeholder="e.g. Bexarotene, Aspirin"
     )
 
-with col_inp2:
+with col_smiles:
     smiles_input = st.text_input(
         "Molecular SMILES String:",
-        value=init_smiles,
+        value=default_smiles,
         placeholder="e.g. CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C"
     )
 
-col_btn, _ = st.columns([1, 3])
-with col_btn:
-    run_screening = st.button("Screen Compound for Cancer Activity", type="primary", use_container_width=True)
+with col_model:
+    model_choice = st.selectbox(
+        "Predictive Architecture:",
+        options=["all", "svm", "rf", "qsvm"],
+        format_func=lambda x: {
+            "all": "All Models (Compare)",
+            "svm": "Classical SVM (RBF)",
+            "rf": "Random Forest Ensemble",
+            "qsvm": "Quantum SVM (QSVM)"
+        }[x]
+    )
 
-# Screening execution with strict chemical cross-verification
+col_btn, _ = st.columns([1.2, 3.8])
+with col_btn:
+    run_screening = st.button("🔬 Screen Compound for Cancer Activity", type="primary", use_container_width=True)
+
+st.markdown('</div>', unsafe_allow_html=True)
+
+
+# ----------------- Execution Logic ----------------- #
 if run_screening:
     if not mol_name_input.strip() or not smiles_input.strip():
         st.error("Both the Molecule Name and the SMILES string are required. Please provide both fields.")
@@ -257,11 +312,12 @@ if run_screening:
                     st.write(f"- **Expected SMILES for '{details.get('input_name')}':** `{details.get('expected_canonical_smiles')}`")
                     st.write(f"- **Structural Similarity:** `{details.get('tanimoto_similarity')}` (Required: ≥ 0.95)")
         else:
-            # Validation SUCCESS: Compute properties and model predictions exclusively for this molecule
-            with st.spinner("Computing 2048-bit Morgan circular fingerprints & evaluating model inference..."):
+            # SUCCESS: Compute properties and predictions strictly for this compound
+            with st.spinner("Extracting 2048-bit Morgan circular fingerprints & evaluating model inference..."):
                 props = get_molecular_properties(mol_obj)
                 fp = generate_morgan_fingerprint(mol_obj)
                 fp_summary = compute_fingerprint_activation_summary(mol_obj, fp)
+                radar_data = compute_normalized_lipinski_radar_data(props)
                 preds = model_mgr.predict_fingerprint(fp, model_key=model_choice)
                 canonical_smiles = details.get("canonical_smiles", smiles_input)
 
@@ -273,26 +329,78 @@ if run_screening:
                     source="User Screening"
                 )
 
-            st.success(f"✅ {verification_msg}")
+                is_active = (stored_rec["consensus"] == "Active")
+                active_confs = [
+                    preds[m]["confidence"] for m in preds
+                    if preds[m]["prediction"] == stored_rec["consensus"]
+                ]
+                mean_conf = round(float(np.mean(active_confs)) * 100, 1) if active_confs else 85.0
 
-            # ----------------- OVERALL RESULT BASED ON GENERAL CANCER ----------------- #
-            is_active = (stored_rec["consensus"] == "Active")
-            
-            # Calculate display confidence
-            active_confs = [
-                preds[m]["confidence"] for m in preds
-                if preds[m]["prediction"] == stored_rec["consensus"]
-            ]
-            mean_conf = round(float(np.mean(active_confs)) * 100, 1) if active_confs else 85.0
+                # Cache in session state
+                st.session_state["current_result"] = {
+                    "name": mol_name_input.strip(),
+                    "smiles": canonical_smiles,
+                    "mol_obj": mol_obj,
+                    "props": props,
+                    "fp": fp,
+                    "fp_summary": fp_summary,
+                    "radar_data": radar_data,
+                    "preds": preds,
+                    "stored_rec": stored_rec,
+                    "is_active": is_active,
+                    "mean_conf": mean_conf,
+                    "verification_msg": verification_msg
+                }
 
-            if is_active:
+                # Add to session history table (unique per SMILES)
+                if not any(r["smiles"] == canonical_smiles for r in st.session_state["session_screenings"]):
+                    st.session_state["session_screenings"].append({
+                        "Compound ID": stored_rec["compound_id"],
+                        "Compound Name": mol_name_input.strip(),
+                        "Consensus Result": stored_rec["consensus"],
+                        "Confidence": f"{mean_conf}%",
+                        "Molecular Weight": f"{props['molecular_weight']} g/mol",
+                        "AlogP": props["alogp"],
+                        "TPSA": f"{props['polar_surface_area']} Å²",
+                        "Rotatable Bonds": props["rotatable_bonds"],
+                        "Lipinski Status": "Compliant" if props["is_druglike"] else f"{props['ro5_violations']} Violations",
+                        "Screening Timestamp": stored_rec["timestamp"],
+                        "smiles": canonical_smiles
+                    })
+
+
+# =========================================================================
+# Tabbed Post-Prediction Layout (3 Clean Tabs, No Vertical Chart Clutter)
+# =========================================================================
+tab1, tab2, tab3 = st.tabs([
+    "📊 Verdict & Drug-Likeness",
+    "🧬 Molecular & Kernel Diagnostics",
+    "📁 Session Log, Table-RAG & Export"
+])
+
+
+cur = st.session_state.get("current_result")
+
+# -------------------------------------------------------------------------
+# TAB 1: Verdict & Drug-Likeness
+# -------------------------------------------------------------------------
+with tab1:
+    if cur is None:
+        st.info("👋 Select an example compound from the dropdown above or enter a custom SMILES string, then click **Screen Compound for Cancer Activity** to view clinical bioactivity predictions.")
+    else:
+        st.success(f"✅ {cur['verification_msg']}")
+
+        # Left Column: Structure + Verdict + Per-Model Table | Right Column: Side-by-Side Plotly Charts
+        col_left, col_right = st.columns([1.1, 1.9])
+
+        with col_left:
+            # Verdict Banner
+            if cur["is_active"]:
                 st.markdown(f"""
                 <div class="verdict-active">
                     <div class="verdict-title-active">OVERALL RESULT: ACTIVE AGAINST CANCER</div>
                     <p class="verdict-desc">
-                        Based on computational screening using classical machine learning and quantum kernel models, 
-                        <b>{mol_name_input.strip()}</b> is predicted to be 
-                        <b>ACTIVE AGAINST CANCER</b> with an overall consensus confidence of <b>{mean_conf}%</b>.
+                        <b>{cur['name']}</b> is predicted to be <b>ACTIVE</b> with a multi-model consensus confidence of <b>{cur['mean_conf']}%</b>.
                     </p>
                 </div>
                 """, unsafe_allow_html=True)
@@ -301,133 +409,83 @@ if run_screening:
                 <div class="verdict-inactive">
                     <div class="verdict-title-inactive">OVERALL RESULT: INACTIVE AGAINST CANCER</div>
                     <p class="verdict-desc">
-                        Based on computational screening using classical machine learning and quantum kernel models, 
-                        <b>{mol_name_input.strip()}</b> is predicted to be 
-                        <b>INACTIVE AGAINST CANCER</b> with an overall consensus confidence of <b>{mean_conf}%</b>.
+                        <b>{cur['name']}</b> is predicted to be <b>INACTIVE</b> with a multi-model consensus confidence of <b>{cur['mean_conf']}%</b>.
                     </p>
                 </div>
                 """, unsafe_allow_html=True)
 
-            # ----------------- PER-CHEMICAL METRICS CARDS & TABLE ----------------- #
-            st.markdown("##### 🔬 Per-Chemical Bioactivity & Performance Metrics")
+            # 2D RDKit Structure
+            img_bytes = generate_2d_structure_image_bytes(cur["mol_obj"], width=320, height=210)
+            st.image(img_bytes, use_container_width=True)
 
-            # Overall Model Consensus Indicator Card
-            active_votes = sum(1 for m in ["svm", "rf", "qsvm"] if m in preds and preds[m]["prediction"] == "Active")
-            total_models = sum(1 for m in ["svm", "rf", "qsvm"] if m in preds)
-            consensus_state = stored_rec["consensus"]
-            consensus_color = "#10B981" if is_active else "#EF4444"
-
-            if active_votes == total_models:
-                agreement_text = f"Unanimous Agreement: All {total_models} predictive architectures classify this compound as Active."
-            elif active_votes == 0:
-                agreement_text = f"Unanimous Agreement: All {total_models} predictive architectures classify this compound as Inactive."
-            else:
-                agreement_text = f"Majority Agreement: {active_votes} of {total_models} predictive architectures classify this compound as Active."
-
-            st.markdown(f"""
-            <div style="background-color: #FFFFFF; border: 1px solid #E2E8F0; border-left: 5px solid {consensus_color}; border-radius: 8px; padding: 12px 18px; margin-bottom: 14px;">
-                <div style="font-size: 14px; font-weight: 700; color: #0F172A;">
-                    Overall Model Consensus: <span style="color: {consensus_color}; font-weight: 800;">{consensus_state.upper()} ({active_votes}/{total_models} Models)</span>
-                </div>
-                <div style="font-size: 13px; color: #475569; margin-top: 2px;">
-                    {agreement_text}
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
-
-            # Clean Per-Chemical Metrics Table
-            pred_table_data = []
+            # Per-Model Metrics Table
+            st.markdown("###### Per-Model Decision & Latency Breakdown")
+            table_rows = []
             for m_k in ["svm", "rf", "qsvm"]:
-                if m_k in preds:
-                    p_info = preds[m_k]
-                    pred_table_data.append({
-                        "Model Name": p_info["short_name"],
+                if m_k in cur["preds"]:
+                    p_info = cur["preds"][m_k]
+                    table_rows.append({
+                        "Model": p_info["short_name"],
                         "Predicted Class": p_info["prediction"],
-                        "Active Confidence (%)": f"{p_info['p_active'] * 100:.1f}%",
+                        "Active Conf.": f"{p_info['p_active'] * 100:.1f}%",
                         "Decision Margin": f"{p_info.get('decision_margin', 0.0):+.3f}",
-                        "Inference Time (ms)": f"{p_info.get('inference_time_ms', 0.0):.1f} ms"
+                        "Latency": f"{p_info.get('inference_time_ms', 0.0):.1f} ms"
                     })
-            st.dataframe(pd.DataFrame(pred_table_data), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
 
-            # Structure and Properties Grid
-            st.markdown("---")
-            col_struct, col_props = st.columns([1, 1.4])
+        with col_right:
+            # Side-by-Side Plotly Charts: Confidence Comparison & Lipinski Radar
+            col_c1, col_c2 = st.columns(2)
 
-            with col_struct:
-                st.markdown("##### 2D Chemical Structure")
-                img_bytes = generate_2d_structure_image_bytes(mol_obj, width=360, height=260)
-                st.image(img_bytes, use_container_width=True)
-
-            with col_props:
-                st.markdown("##### Physicochemical Properties (Oral Drug-Likeness)")
-                cp1, cp2 = st.columns(2)
-                with cp1:
-                    st.metric("Molecular Weight", f"{props['molecular_weight']} g/mol")
-                    st.metric("AlogP (Lipophilicity)", f"{props['alogp']}")
-                    st.metric("Polar Surface Area (TPSA)", f"{props['polar_surface_area']} Å²")
-                with cp2:
-                    st.metric("Rotatable Bonds", f"{props['rotatable_bonds']}")
-                    st.metric("H-Bond Donors / Acceptors", f"{props['hbd']} / {props['hba']}")
-                    ro5_status = "Compliant (Oral Drug-like)" if props["is_druglike"] else f"{props['ro5_violations']} Violation(s)"
-                    st.metric("Lipinski Ro5 Status", ro5_status)
-
-            # ----------------- PER-CHEMICAL INTERACTIVE CHARTS (PLOTLY) ----------------- #
-            st.markdown("---")
-            st.markdown("##### 📈 Per-Chemical Interactive Analytics")
-            st.caption("Detailed visual breakdown generated specifically for the queried molecule: multi-model confidence, oral drug-likeness radar, and Morgan fingerprint activation.")
-
-            # Row 1: Confidence Comparison Chart & Lipinski Radar Chart
-            col_chart1, col_chart2 = st.columns(2)
-
-            with col_chart1:
+            with col_c1:
                 models_display = []
                 active_confs = []
                 inactive_confs = []
-                for k, dname in [("svm", "Classical SVM"), ("rf", "Random Forest"), ("qsvm", "QSVM (Quantum)")]:
-                    if k in preds:
+                for k, dname in [("svm", "Classical SVM"), ("rf", "Random Forest"), ("qsvm", "QSVM")]:
+                    if k in cur["preds"]:
                         models_display.append(dname)
-                        active_confs.append(preds[k]["p_active"] * 100)
-                        inactive_confs.append(preds[k]["p_inactive"] * 100)
+                        active_confs.append(cur["preds"][k]["p_active"] * 100)
+                        inactive_confs.append(cur["preds"][k]["p_inactive"] * 100)
 
                 fig_conf = go.Figure()
                 fig_conf.add_trace(go.Bar(
                     x=models_display,
                     y=active_confs,
-                    name="Active Probability",
+                    name="Active Prob.",
                     marker_color="#10B981",
-                    text=[f"{v:.1f}%" for v in active_confs],
+                    text=[f"{v:.0f}%" for v in active_confs],
                     textposition="outside"
                 ))
                 fig_conf.add_trace(go.Bar(
                     x=models_display,
                     y=inactive_confs,
-                    name="Inactive Probability",
+                    name="Inactive Prob.",
                     marker_color="#EF4444",
-                    text=[f"{v:.1f}%" for v in inactive_confs],
+                    text=[f"{v:.0f}%" for v in inactive_confs],
                     textposition="outside"
                 ))
                 fig_conf.add_hline(
                     y=50.0,
                     line_dash="dash",
                     line_color="#64748B",
-                    annotation_text="Decision Threshold (50%)",
+                    annotation_text="50% Threshold",
                     annotation_position="top right"
                 )
                 fig_conf.update_layout(
                     barmode="group",
-                    yaxis=dict(title="Probability (%)", range=[0, 118]),
-                    title="Model Confidence Comparison",
-                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+                    yaxis=dict(title="Probability (%)", range=[0, 115], tickfont=dict(size=10)),
+                    title=dict(text="Model Confidence Comparison", font=dict(size=13, weight="bold")),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(size=10)),
                     paper_bgcolor="#FFFFFF",
                     plot_bgcolor="#F8FAFC",
                     font=dict(family="Inter, sans-serif", color="#0F172A"),
-                    height=370,
-                    margin=dict(t=50, b=40, l=40, r=20)
+                    height=360,
+                    margin=dict(t=50, b=30, l=30, r=15)
                 )
                 st.plotly_chart(fig_conf, use_container_width=True)
 
-            with col_chart2:
-                radar_data = compute_normalized_lipinski_radar_data(props)
+            with col_c2:
+                radar_data = cur["radar_data"]
                 r_categories = radar_data["categories"] + [radar_data["categories"][0]]
                 r_mol = radar_data["normalized_values"] + [radar_data["normalized_values"][0]]
                 r_std = radar_data["standard_boundary"] + [radar_data["standard_boundary"][0]]
@@ -437,146 +495,221 @@ if run_screening:
                     r=r_std,
                     theta=r_categories,
                     fill='toself',
-                    name="Oral Limit (1.0 = Max)",
+                    name="Oral Limit (1.0)",
                     line=dict(color="#94A3B8", dash="dash"),
-                    fillcolor="rgba(148, 163, 184, 0.15)"
+                    fillcolor="rgba(148, 163, 184, 0.12)"
                 ))
                 fig_radar.add_trace(go.Scatterpolar(
                     r=r_mol,
                     theta=r_categories,
                     fill='toself',
-                    name=f"{mol_name_input.strip()} Profile",
-                    line=dict(color="#0284C7", width=2.5),
+                    name=f"{cur['name'][:12]} Profile",
+                    line=dict(color="#0284C7", width=2.2),
                     fillcolor="rgba(2, 132, 199, 0.35)",
-                    text=[f"Actual: {val}" for val in radar_data["raw_values"]] + [f"Actual: {radar_data['raw_values'][0]}"],
-                    hoverinfo="theta+text+r"
+                    hoverinfo="theta+r"
                 ))
                 fig_radar.update_layout(
                     polar=dict(
-                        radialaxis=dict(visible=True, range=[0, max(1.5, max(r_mol) + 0.2)], tickfont=dict(size=9)),
+                        radialaxis=dict(visible=True, range=[0, max(1.5, max(r_mol) + 0.2)], tickfont=dict(size=8)),
                     ),
-                    title="Oral Drug-Likeness Radar Chart (Lipinski & Veber)",
-                    legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="right", x=1),
+                    title=dict(text="Oral Drug-Likeness Radar", font=dict(size=13, weight="bold")),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(size=10)),
                     paper_bgcolor="#FFFFFF",
                     font=dict(family="Inter, sans-serif", color="#0F172A"),
-                    height=370,
-                    margin=dict(t=50, b=40, l=40, r=40)
+                    height=360,
+                    margin=dict(t=50, b=30, l=35, r=35)
                 )
                 st.plotly_chart(fig_radar, use_container_width=True)
 
-            # Row 2: Morgan Fingerprint Activation & Aromatic Ring Summary
-            col_chart3, col_chart4 = st.columns(2)
 
-            with col_chart3:
-                fig_fp = go.Figure(data=[go.Pie(
-                    labels=["Active Bits (1s)", "Inactive Bits (0s)"],
-                    values=[fp_summary["active_bits"], fp_summary["inactive_bits"]],
-                    hole=0.55,
-                    marker=dict(colors=["#0284C7", "#E2E8F0"]),
-                    textinfo="label+value",
-                    hoverinfo="label+value+percent"
-                )])
-                fig_fp.update_layout(
-                    title=f"Morgan Fingerprint Activation ({fp_summary['active_bits']} / 2048 Bits, {fp_summary['bit_density_pct']}%)",
-                    annotations=[dict(
-                        text=f"{fp_summary['bit_density_pct']}%<br>Active",
-                        x=0.5, y=0.5,
-                        font_size=15,
-                        font_family="Inter, sans-serif",
-                        font_weight="bold",
-                        showarrow=False
-                    )],
-                    paper_bgcolor="#FFFFFF",
-                    font=dict(family="Inter, sans-serif", color="#0F172A"),
-                    height=370,
-                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-                    margin=dict(t=50, b=40, l=20, r=20)
-                )
-                st.plotly_chart(fig_fp, use_container_width=True)
+# -------------------------------------------------------------------------
+# TAB 2: Molecular & Kernel Diagnostics
+# -------------------------------------------------------------------------
+with tab2:
+    if cur is None:
+        st.info("Screen a molecule to inspect its 2048-bit Morgan circular fingerprint activation and structural descriptors.")
+    else:
+        st.markdown(f"##### Structural & Feature Space Diagnostics: **{cur['name']}**")
+        st.caption("Detailed breakdown of circular topological substructures (Morgan radius=2) and ring architecture.")
 
-            with col_chart4:
-                ring_categories = [
-                    "Total Rings",
-                    "Aromatic Rings",
-                    "Aliphatic Rings",
-                    "Saturated Rings",
-                    "Carbocycles",
-                    "Heterocycles"
-                ]
-                ring_counts = [
-                    fp_summary["total_rings"],
-                    fp_summary["aromatic_rings"],
-                    fp_summary["aliphatic_rings"],
-                    fp_summary["saturated_rings"],
-                    fp_summary["aromatic_carbocycles"],
-                    fp_summary["aromatic_heterocycles"]
-                ]
+        # Key Physicochemical Metric Cards
+        p = cur["props"]
+        m1, m2, m3, m4, m5, m6 = st.columns(6)
+        m1.metric("Molecular Weight", f"{p['molecular_weight']} g/mol")
+        m2.metric("AlogP (Lipophilicity)", f"{p['alogp']}")
+        m3.metric("Polar Area (TPSA)", f"{p['polar_surface_area']} Å²")
+        m4.metric("Rotatable Bonds", f"{p['rotatable_bonds']}")
+        m5.metric("HBD / HBA", f"{p['hbd']} / {p['hba']}")
+        m6.metric("Lipinski Ro5", "Compliant" if p["is_druglike"] else f"{p['ro5_violations']} Violations")
 
-                fig_rings = px.bar(
-                    x=ring_categories,
-                    y=ring_counts,
-                    color=ring_categories,
-                    color_discrete_sequence=["#0F172A", "#10B981", "#0284C7", "#F59E0B", "#8B5CF6", "#EC4899"],
-                    text=ring_counts,
-                    labels={"x": "Ring Architecture", "y": "Count"},
-                    title=f"Ring & Aromatic Architecture ({fp_summary['aromatic_proportion'] * 100:.1f}% Aromatic Atoms)"
-                )
-                fig_rings.update_traces(textposition="outside")
-                fig_rings.update_layout(
-                    yaxis=dict(range=[0, max(ring_counts + [3]) + 1.2], title="Count"),
-                    showlegend=False,
-                    paper_bgcolor="#FFFFFF",
-                    plot_bgcolor="#F8FAFC",
-                    font=dict(family="Inter, sans-serif", color="#0F172A"),
-                    height=370,
-                    margin=dict(t=50, b=40, l=40, r=20)
-                )
-                st.plotly_chart(fig_rings, use_container_width=True)
+        st.markdown("---")
 
-            # Download Buttons (Single-Molecule Export Only)
-            st.markdown("---")
-            col_dl1, col_dl2 = st.columns(2)
+        col_diag1, col_diag2 = st.columns(2)
 
-            with col_dl1:
-                rag_summary_text = (
-                    f"Computational bioactivity screening of {mol_name_input.strip()} was conducted using 2048-bit Morgan circular fingerprints. "
-                    f"The consensus predictive evaluation classifies this molecule as {'ACTIVE' if is_active else 'INACTIVE'} against cancer. "
-                    f"Physicochemical evaluation indicates Molecular Weight {props['molecular_weight']} g/mol and Lipinski compliance status: {ro5_status}."
-                )
+        with col_diag1:
+            # Morgan Fingerprint Bit Activation Donut Chart
+            fps = cur["fp_summary"]
+            fig_fp = go.Figure(data=[go.Pie(
+                labels=["Active Bits (1s)", "Inactive Bits (0s)"],
+                values=[fps["active_bits"], fps["inactive_bits"]],
+                hole=0.55,
+                marker=dict(colors=["#0284C7", "#E2E8F0"]),
+                textinfo="label+value",
+                hoverinfo="label+value+percent"
+            )])
+            fig_fp.update_layout(
+                title=dict(text=f"Morgan Fingerprint Bit Activation ({fps['active_bits']} / 2048 Bits)", font=dict(size=13, weight="bold")),
+                annotations=[dict(
+                    text=f"<b>{fps['bit_density_pct']}%</b><br>Active",
+                    x=0.5, y=0.5,
+                    font_size=15,
+                    font_family="Inter, sans-serif",
+                    showarrow=False
+                )],
+                paper_bgcolor="#FFFFFF",
+                font=dict(family="Inter, sans-serif", color="#0F172A"),
+                height=340,
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(size=10)),
+                margin=dict(t=50, b=20, l=20, r=20)
+            )
+            st.plotly_chart(fig_fp, use_container_width=True)
+
+        with col_diag2:
+            # Ring and Aromatic Architecture Bar Chart
+            ring_categories = [
+                "Total Rings",
+                "Aromatic Rings",
+                "Aliphatic Rings",
+                "Saturated Rings",
+                "Carbocycles",
+                "Heterocycles"
+            ]
+            ring_counts = [
+                fps["total_rings"],
+                fps["aromatic_rings"],
+                fps["aliphatic_rings"],
+                fps["saturated_rings"],
+                fps["aromatic_carbocycles"],
+                fps["aromatic_heterocycles"]
+            ]
+
+            fig_rings = px.bar(
+                x=ring_categories,
+                y=ring_counts,
+                color=ring_categories,
+                color_discrete_sequence=["#0F172A", "#10B981", "#0284C7", "#F59E0B", "#8B5CF6", "#EC4899"],
+                text=ring_counts,
+                labels={"x": "Ring Architecture", "y": "Count"},
+                title=f"Ring Architecture ({fps['aromatic_proportion'] * 100:.1f}% Aromatic Heavy Atoms)"
+            )
+            fig_rings.update_traces(textposition="outside")
+            fig_rings.update_layout(
+                yaxis=dict(range=[0, max(ring_counts + [3]) + 1.2], title="Count"),
+                showlegend=False,
+                paper_bgcolor="#FFFFFF",
+                plot_bgcolor="#F8FAFC",
+                font=dict(family="Inter, sans-serif", color="#0F172A"),
+                height=340,
+                margin=dict(t=50, b=20, l=30, r=20)
+            )
+            st.plotly_chart(fig_rings, use_container_width=True)
+
+        # NISQ Hilbert Space Kernel Diagnostic Box
+        with st.expander("🔬 Quantum Kernel Hilbert Space Formulation (PennyLane Statevector Diagnostics)"):
+            st.markdown(f"""
+            - **Input Continuous Compression:** 2048-bit Morgan vector $\\to$ 4 continuous principal components via fitted PCA.
+            - **Statevector Dimension:** $2^4 = 16$-dimensional complex Hilbert state space ($|\\Phi(x)\\rangle \\in \\mathbb{{C}}^{{16}}$).
+            - **Quantum Circuit:** Parameterized $R_Z$ rotations and entangling $ZZ$ interactions simulated via PennyLane Default Qubit.
+            - **Fidelity Kernel Evaluation:** Pairwise overlaps $K(x, x') = |\\langle\\Phi(x)|\\Phi(x')\\rangle|^2$.
+            """)
+
+
+# -------------------------------------------------------------------------
+# TAB 3: Session Log, Table-RAG & Export
+# -------------------------------------------------------------------------
+with tab3:
+    st.markdown("##### In-Session Screening History (Zero Training CSV Exposure)")
+    st.caption("Maintains records of molecules evaluated within the current screening session.")
+
+    session_records = st.session_state.get("session_screenings", [])
+
+    if not session_records:
+        st.info("No molecules have been screened in this session yet. Run a prediction using the top bar to record results.")
+    else:
+        df_session = pd.DataFrame(session_records)
+        display_cols = [
+            "Compound ID", "Compound Name", "Consensus Result", "Confidence",
+            "Molecular Weight", "AlogP", "TPSA", "Rotatable Bonds", "Lipinski Status", "Screening Timestamp"
+        ]
+        st.dataframe(df_session[display_cols], use_container_width=True, hide_index=True)
+
+        st.markdown("---")
+
+        # Table-RAG Question Answering Interface
+        st.markdown("##### 💬 Table-RAG: Inquire Over Screening Findings")
+        st.caption("Ask natural language queries to synthesize evidence across your evaluated candidate molecules.")
+
+        col_q, col_qbtn = st.columns([3.5, 1])
+        with col_q:
+            rag_query_input = st.text_input(
+                "Search query:",
+                value="Show active compounds with drug-like properties",
+                placeholder="e.g. Compare SVM and QSVM predictions, or show small molecules"
+            )
+        with col_qbtn:
+            st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
+            run_rag_query = st.button("Synthesize Answer", use_container_width=True)
+
+        if run_rag_query and rag_query_input.strip():
+            with st.spinner("Executing Table-RAG retrieval & evidence synthesis..."):
+                rag_res = rag_engine.query_rag(rag_query_input.strip())
+                st.markdown(rag_res["summary"])
+
+        st.markdown("---")
+
+        # Export Buttons
+        st.markdown("##### 📥 Export Reports & Screening Data")
+        col_exp1, col_exp2 = st.columns(2)
+
+        with col_exp1:
+            if cur is not None:
+                safe_fname = re.sub(r'[^a-zA-Z0-9_\-]', '_', cur["name"]) or "screening"
                 pdf_bytes = generate_cancer_discovery_pdf(
-                    smiles=canonical_smiles,
-                    compound_name=mol_name_input.strip(),
-                    properties=props,
-                    predictions=preds,
-                    rag_summary=rag_summary_text
+                    smiles=cur["smiles"],
+                    compound_name=cur["name"],
+                    properties=cur["props"],
+                    predictions=cur["preds"],
+                    rag_summary=(
+                        f"Screening candidate {cur['name']} evaluated via 2048-bit Morgan circular fingerprints. "
+                        f"Consensus prediction classifies this molecule as {'ACTIVE' if cur['is_active'] else 'INACTIVE'} against cancer "
+                        f"with {cur['mean_conf']}% confidence. Oral drug-likeness evaluation indicates MW {cur['props']['molecular_weight']} g/mol."
+                    )
                 )
-                safe_fname = re.sub(r'[^a-zA-Z0-9_\-]', '_', mol_name_input.strip())
-                if not safe_fname or safe_fname.replace('_', '') == '':
-                    safe_fname = "screening"
-
                 st.download_button(
-                    label="📄 Download Official PDF Report",
+                    label="📄 Export Official PDF Report (Active Molecule)",
                     data=pdf_bytes,
-                    file_name=f"{safe_fname[:50]}_Cancer_Screening_Report.pdf",
+                    file_name=f"{safe_fname[:40]}_Cancer_Report.pdf",
                     mime="application/pdf",
                     use_container_width=True
                 )
+            else:
+                st.button("📄 Export PDF Report (Active Molecule)", disabled=True, use_container_width=True)
 
-            with col_dl2:
-                csv_data = pd.DataFrame([stored_rec]).to_csv(index=False).encode('utf-8')
-                st.download_button(
-                    label="📊 Download CSV Record",
-                    data=csv_data,
-                    file_name=f"{safe_fname[:50]}_record.csv",
-                    mime="text/csv",
-                    use_container_width=True
-                )
+        with col_exp2:
+            session_csv = pd.DataFrame(session_records).to_csv(index=False).encode('utf-8')
+            st.download_button(
+                label="📊 Export Session Screening CSV",
+                data=session_csv,
+                file_name="session_cancer_screening_log.csv",
+                mime="text/csv",
+                use_container_width=True
+            )
 
 
 # ----------------- Footer ----------------- #
 st.markdown("---")
 st.markdown(
-    "<div style='text-align: center; color: #64748B; font-size: 12px;'>"
+    "<div style='text-align: center; color: #64748B; font-size: 11.5px;'>"
     "Quantum Enhanced Machine Learning for Accelerated Cancer Therapeutics Discovery &bull; "
     "Canara Engineering College &bull; Visvesvaraya Technological University (VTU)"
     "</div>",

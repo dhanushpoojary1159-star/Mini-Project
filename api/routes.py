@@ -19,6 +19,8 @@ from core.chemistry import (
     get_molecular_properties,
     generate_morgan_fingerprint,
     generate_2d_structure_base64,
+    compute_normalized_lipinski_radar_data,
+    compute_fingerprint_activation_summary,
     SAMPLE_MOLECULES
 )
 from core.models import model_manager
@@ -91,11 +93,13 @@ def get_system_status():
     }
 
 
+@router.post("/predict")
 @router.post("/api/predict")
 def predict_compound(req: PredictionRequest):
     """
     Strictly verifies that BOTH the molecule name and the SMILES string are chemically valid
     and correspond to each other, then calculates properties and predicts cancer activity.
+    Returns per-molecule metrics, radar profile data, and fingerprint activation summary.
     """
     model_choice = req.model.lower().strip()
     if model_choice not in VALID_MODELS:
@@ -114,12 +118,14 @@ def predict_compound(req: PredictionRequest):
 
     canonical_smi = details.get("canonical_smiles", req.smiles)
 
-    # 2. Extract properties & fingerprints
+    # 2. Extract properties, radar data, & fingerprints
     props = get_molecular_properties(mol)
     fp = generate_morgan_fingerprint(mol)
+    fp_summary = compute_fingerprint_activation_summary(mol, fp)
+    radar_data = compute_normalized_lipinski_radar_data(props)
     structure_img_b64 = generate_2d_structure_base64(mol, width=320, height=280)
 
-    # 3. Model Inference
+    # 3. Model Inference (includes per-model decision_margin and inference_time_ms)
     predictions = model_manager.predict_fingerprint(fp, model_key=model_choice)
 
     # 4. Consensus & Storage in Table-RAG
@@ -143,6 +149,8 @@ def predict_compound(req: PredictionRequest):
         "overall_cancer_activity_result": cancer_verdict,
         "properties": props,
         "predictions": predictions,
+        "radar_data": radar_data,
+        "fingerprint_summary": fp_summary,
         "consensus": stored_record["consensus"],
         "structure_2d_base64": structure_img_b64,
         "record_id": stored_record["compound_id"],
