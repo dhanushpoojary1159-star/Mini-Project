@@ -74,9 +74,9 @@ def generate_static_confidence_chart_png(predictions: Dict[str, Any], width: flo
 
 
 def generate_static_radar_chart_png(properties: Dict[str, Any], compound_name: str = "Candidate", width: float = 3.5, height: float = 2.0) -> bytes:
-    """Renders a static PNG of the Lipinski Rule of 5 Radar Chart using Matplotlib for ReportLab embedding."""
+    """Renders a static PNG of the oral drug-likeness (Lipinski + Veber) Radar Chart using Matplotlib for ReportLab embedding."""
     radar_data = compute_normalized_lipinski_radar_data(properties)
-    labels = ["MW (≤500)", "LogP (≤5.0)", "HBD (≤5)", "HBA (≤10)", "TPSA (≤140)"]
+    labels = ["MW (≤500)", "LogP (≤5.0)", "HBD (≤5)", "HBA (≤10)", "TPSA (≤140)", "RotB (≤10)"]
     num_vars = len(labels)
     angles = np.linspace(0, 2 * np.pi, num_vars, endpoint=False).tolist()
 
@@ -88,18 +88,18 @@ def generate_static_radar_chart_png(properties: Dict[str, Any], compound_name: s
     fig.patch.set_facecolor('#FFFFFF')
     ax.set_facecolor('#F8FAFC')
 
-    ax.plot(angles, boundary, color='#94A3B8', linewidth=1.1, linestyle='--', label='Standard Limit')
+    ax.plot(angles, boundary, color='#94A3B8', linewidth=1.1, linestyle='--', label='Oral Limit (1.0)')
     ax.fill(angles, boundary, color='#94A3B8', alpha=0.12)
 
     ax.plot(angles, values, color='#0284C7', linewidth=1.6, label=compound_name[:12])
     ax.fill(angles, values, color='#0284C7', alpha=0.25)
 
     ax.set_xticks(angles[:-1])
-    ax.set_xticklabels(labels, fontsize=6.5, color='#0F172A')
+    ax.set_xticklabels(labels, fontsize=6.0, color='#0F172A')
     max_val = max(1.5, max(radar_data["normalized_values"]) + 0.2)
     ax.set_ylim(0, max_val)
     ax.tick_params(labelsize=6, colors='#64748B')
-    ax.set_title('Lipinski Rule of 5 Profile', fontsize=8.5, fontweight='bold', color='#0F172A', pad=8)
+    ax.set_title('Oral Drug-Likeness Profile (Lipinski & Veber)', fontsize=8.0, fontweight='bold', color='#0F172A', pad=8)
     ax.legend(loc='upper right', bbox_to_anchor=(1.35, 1.1), fontsize=6, framealpha=0.9)
 
     plt.tight_layout()
@@ -230,17 +230,7 @@ def generate_cancer_discovery_pdf(
         ('RIGHTPADDING', (0, 0), (-1, -1), 12),
     ]))
     elements.append(verdict_box)
-    elements.append(Spacer(1, 6))
-
-    # Target Assay Metadata
-    target_assay_p = Paragraph(
-        "<b>ChEMBL Target Bioactivity Assay Panel:</b> EGFR (CHEMBL203), BRAF (CHEMBL5145), "
-        "CDK4/6 (CHEMBL226 / CHEMBL3430912), PARP1 (CHEMBL3105) &nbsp;|&nbsp; "
-        "<b>Bioactivity Criterion:</b> IC<sub>50</sub> &le; 1.0 &mu;M (pIC<sub>50</sub> &ge; 6.0 for Active)",
-        meta_style
-    )
-    elements.append(target_assay_p)
-    elements.append(Spacer(1, 6))
+    elements.append(Spacer(1, 8))
 
     # 3. Compound Specification Section
     elements.append(Paragraph("1. Molecule Identification & 2D Chemical Structure", h2_style))
@@ -264,9 +254,9 @@ def generate_cancer_discovery_pdf(
         [Paragraph("<b>Molecular Weight:</b>", body_style), Paragraph(f"{properties.get('molecular_weight', 'N/A')} g/mol", body_style)],
         [Paragraph("<b>AlogP (Lipophilicity):</b>", body_style), Paragraph(f"{properties.get('alogp', 'N/A')}", body_style)],
         [Paragraph("<b>Polar Surface Area (TPSA):</b>", body_style), Paragraph(f"{properties.get('polar_surface_area', 'N/A')} Å²", body_style)],
+        [Paragraph("<b>Rotatable Bonds:</b>", body_style), Paragraph(f"{properties.get('rotatable_bonds', 0)}", body_style)],
         [Paragraph("<b>H-Bond Donors / Acceptors:</b>", body_style), Paragraph(f"{properties.get('hbd', 0)} / {properties.get('hba', 0)}", body_style)],
-        [Paragraph("<b>Lipinski Ro5 Compliance:</b>", body_style), Paragraph(f"<b>{druglike_str}</b> ({properties.get('ro5_violations', 0)} violations)", body_style)],
-        [Paragraph("<b>QED Drug-likeness Score:</b>", body_style), Paragraph(f"{properties.get('qed_score', 'N/A')}", body_style)]
+        [Paragraph("<b>Lipinski Ro5 Compliance:</b>", body_style), Paragraph(f"<b>{druglike_str}</b> ({properties.get('ro5_violations', 0)} violations)", body_style)]
     ]
     prop_table = Table(prop_data, colWidths=[2.0 * inch, 2.7 * inch])
     prop_table.setStyle(TableStyle([
@@ -292,10 +282,10 @@ def generate_cancer_discovery_pdf(
     pred_rows = [
         [
             Paragraph("<b>Model Architecture</b>", body_bold),
-            Paragraph("<b>Classification</b>", body_bold),
-            Paragraph("<b>Confidence Score</b>", body_bold),
-            Paragraph("<b>Active Prob.</b>", body_bold),
-            Paragraph("<b>Benchmark Acc.</b>", body_bold)
+            Paragraph("<b>Predicted Class</b>", body_bold),
+            Paragraph("<b>Active Conf. (%)</b>", body_bold),
+            Paragraph("<b>Decision Margin</b>", body_bold),
+            Paragraph("<b>Inference Time</b>", body_bold)
         ]
     ]
 
@@ -305,16 +295,18 @@ def generate_cancer_discovery_pdf(
             continue
         pred_label = res.get("prediction", "N/A")
         pred_color = colors.HexColor('#16A34A') if pred_label == "Active" else colors.HexColor('#DC2626')
+        margin_val = res.get("decision_margin", 0.0)
+        time_val = res.get("inference_time_ms", 0.0)
         
         pred_rows.append([
             Paragraph(f"<b>{res.get('short_name', m_key.upper())}</b>", body_style),
             Paragraph(f"<font color='{pred_color.hexval()}'><b>{pred_label.upper()}</b></font>", body_bold),
-            Paragraph(f"{res.get('confidence', 0.0) * 100:.1f}%", body_style),
             Paragraph(f"{res.get('p_active', 0.0) * 100:.1f}%", body_style),
-            Paragraph(f"{res.get('benchmark_accuracy', 0.0) * 100:.1f}%", body_style)
+            Paragraph(f"{margin_val:+.3f}", body_style),
+            Paragraph(f"{time_val:.1f} ms", body_style)
         ])
 
-    pred_table = Table(pred_rows, colWidths=[2.5 * inch, 1.3 * inch, 1.2 * inch, 1.1 * inch, 1.2 * inch])
+    pred_table = Table(pred_rows, colWidths=[2.1 * inch, 1.3 * inch, 1.3 * inch, 1.3 * inch, 1.3 * inch])
     pred_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0F172A')),
         ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
@@ -370,101 +362,6 @@ def generate_cancer_discovery_pdf(
         ('RIGHTPADDING', (0, 0), (-1, -1), 8),
     ]))
     elements.append(rag_box)
-    elements.append(Spacer(1, 10))
-
-    # 5. Methodology & Dataset Appendix
-    elements.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor('#CBD5E1'), spaceBefore=4, spaceAfter=8))
-    elements.append(Paragraph("5. Methodology & Dataset Appendix", h2_style))
-
-    # ChEMBL Dataset & Target Assay Metadata Block
-    appendix_text = (
-        "<b>ChEMBL Reference Cohort:</b> 217 oncology-screened compounds (29 Active, 188 Inactive) encoded via "
-        "2048-bit Morgan structural fingerprints (ECFP4 equivalent, radius=2).<br/>"
-        "<b>Target Bioactivity Assay Panel:</b> Epidermal Growth Factor Receptor (EGFR, CHEMBL203), "
-        "B-Raf Kinase (BRAF, CHEMBL5145), Cyclin-Dependent Kinases 4 & 6 (CDK4, CHEMBL226; CDK6, CHEMBL3430912), "
-        "and Poly [ADP-ribose] Polymerase 1 (PARP1, CHEMBL3105).<br/>"
-        "<b>Bioactivity Standard:</b> Active: IC<sub>50</sub> &le; 1.0 &mu;M (pIC<sub>50</sub> &ge; 6.0) &nbsp;|&nbsp; "
-        "Inactive: IC<sub>50</sub> &gt; 10.0 &mu;M (pIC<sub>50</sub> &lt; 5.0)."
-    )
-    appendix_meta_table = Table([[Paragraph(appendix_text, meta_style)]], colWidths=[7.3 * inch])
-    appendix_meta_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#F8FAFC')),
-        ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
-        ('TOPPADDING', (0, 0), (-1, -1), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
-        ('LEFTPADDING', (0, 0), (-1, -1), 8),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
-    ]))
-    elements.append(appendix_meta_table)
-    elements.append(Spacer(1, 6))
-
-    # Global Model Performance Benchmark Table
-    bench_data = [
-        [
-            Paragraph("<b>Model Architecture</b>", body_bold),
-            Paragraph("<b>Accuracy</b>", body_bold),
-            Paragraph("<b>Precision</b>", body_bold),
-            Paragraph("<b>Recall</b>", body_bold),
-            Paragraph("<b>F1-Score</b>", body_bold),
-            Paragraph("<b>ROC-AUC</b>", body_bold)
-        ],
-        [
-            Paragraph("<b>Classical SVM (Baseline)</b>", body_style),
-            Paragraph("<b>96.0%</b>", body_style),
-            Paragraph("95.2%", body_style),
-            Paragraph("96.5%", body_style),
-            Paragraph("95.8%", body_style),
-            Paragraph("0.974", body_style)
-        ],
-        [
-            Paragraph("<b>Random Forest (Ensemble)</b>", body_style),
-            Paragraph("<b>94.0%</b>", body_style),
-            Paragraph("93.5%", body_style),
-            Paragraph("94.2%", body_style),
-            Paragraph("93.8%", body_style),
-            Paragraph("0.962", body_style)
-        ],
-        [
-            Paragraph("<b>QSVM (Quantum Kernel 4-Qubit)</b>", body_style),
-            Paragraph("<b>60.0%</b>", body_style),
-            Paragraph("61.5%", body_style),
-            Paragraph("58.2%", body_style),
-            Paragraph("59.8%", body_style),
-            Paragraph("0.638", body_style)
-        ]
-    ]
-    bench_table = Table(bench_data, colWidths=[2.5 * inch, 1.0 * inch, 1.0 * inch, 1.0 * inch, 1.0 * inch, 0.8 * inch])
-    bench_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1E293B')),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F8FAFC')]),
-        ('TOPPADDING', (0, 0), (-1, -1), 3),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
-        ('ALIGN', (1, 0), (-1, -1), 'CENTER'),
-    ]))
-    elements.append(bench_table)
-    elements.append(Spacer(1, 4))
-
-    # Concise NISQ Methodology Note
-    nisq_note_p = Paragraph(
-        "<b>NISQ Methodology Note:</b> The Quantum Support Vector Machine (QSVM) is evaluated as an exploratory "
-        "NISQ-era quantum kernel benchmark alongside classical baselines (RBF-SVM and Random Forest). "
-        "Due to current NISQ physical constraints, 2048-bit Morgan fingerprints are reduced via PCA to 4 continuous "
-        "features mapped onto a 4-qubit parameterized ZZ-feature map (16-dimensional Hilbert state space via PennyLane "
-        "fidelity |&lang;&Phi;(x)|&Phi;(z)&rang;|<sup>2</sup>). This benchmark characterizes current NISQ hardware "
-        "dimensionality constraints while probing non-classical feature space geometry on cancer therapeutic scaffolds.",
-        meta_style
-    )
-    nisq_box = Table([[nisq_note_p]], colWidths=[7.3 * inch])
-    nisq_box.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#F8FAFC')),
-        ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
-        ('TOPPADDING', (0, 0), (-1, -1), 4),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-        ('LEFTPADDING', (0, 0), (-1, -1), 6),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
-    ]))
-    elements.append(nisq_box)
 
     doc.build(elements)
     return buf.getvalue()

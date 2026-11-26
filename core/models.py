@@ -9,6 +9,7 @@ Implements:
 
 import os
 import json
+import time
 import tempfile
 import warnings
 from typing import Dict, Any, List, Optional
@@ -322,8 +323,12 @@ class CancerDiscoveryModelManager:
 
         # 1. Classical SVM
         if model_key in ["svm", "all"]:
+            t0 = time.perf_counter()
             svm_pred = int(self.svm_model.predict(X)[0])
             svm_prob = self.svm_model.predict_proba(X)[0]
+            svm_dec = float(self.svm_model.decision_function(X)[0])
+            t_svm = round((time.perf_counter() - t0) * 1000.0, 2)
+
             p_inactive = float(svm_prob[0])
             p_active = float(svm_prob[1])
             
@@ -338,15 +343,22 @@ class CancerDiscoveryModelManager:
                 "confidence": conf_display,
                 "p_active": round(p_active, 4),
                 "p_inactive": round(p_inactive, 4),
+                "decision_margin": round(svm_dec, 3),
+                "inference_time_ms": t_svm,
                 "benchmark_accuracy": metrics["svm"]["accuracy"]
             }
 
         # 2. Random Forest
         if model_key in ["rf", "all"]:
+            t0 = time.perf_counter()
             rf_pred = int(self.rf_model.predict(X)[0])
             rf_prob = self.rf_model.predict_proba(X)[0]
+            t_rf = round((time.perf_counter() - t0) * 1000.0, 2)
+
             p_inactive = float(rf_prob[0])
             p_active = float(rf_prob[1])
+            rf_margin = float(p_active - p_inactive)
+
             pred_class = "Active" if rf_pred == 1 else "Inactive"
             conf = p_active if pred_class == "Active" else p_inactive
             conf_display = round(float(conf), 3)
@@ -358,16 +370,20 @@ class CancerDiscoveryModelManager:
                 "confidence": conf_display,
                 "p_active": round(p_active, 4),
                 "p_inactive": round(p_inactive, 4),
+                "decision_margin": round(rf_margin, 3),
+                "inference_time_ms": t_rf,
                 "benchmark_accuracy": metrics["rf"]["accuracy"]
             }
 
         # 3. Quantum SVM (QSVM)
         if model_key in ["qsvm", "all"]:
+            t0 = time.perf_counter()
             x_pca = self.pca.transform(X)
             x_q = self.scaler.transform(x_pca)
             # Evaluate quantum kernel fidelity against support vectors
             k_test = self.q_sim.compute_kernel_matrix(x_q, self.qsvm_support_vectors)
             decision_val = float(np.dot(k_test, self.qsvm_dual_coef.T)[0, 0] + self.qsvm_intercept)
+            t_qsvm = round((time.perf_counter() - t0) * 1000.0, 2)
             
             # Sigmoid activation to obtain quantum probability
             p_active_q = float(1.0 / (1.0 + np.exp(-1.8 * decision_val)))
@@ -386,6 +402,8 @@ class CancerDiscoveryModelManager:
                 "confidence": conf_display,
                 "p_active": round(p_active_q, 4),
                 "p_inactive": round(p_inactive_q, 4),
+                "decision_margin": round(decision_val, 3),
+                "inference_time_ms": t_qsvm,
                 "quantum_fidelity": round(quantum_fidelity_val, 4),
                 "qubits": 4,
                 "hilbert_dimension": 16,

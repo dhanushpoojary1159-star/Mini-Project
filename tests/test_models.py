@@ -87,6 +87,8 @@ class TestModelsModule(unittest.TestCase):
             self.assertIn("confidence", res)
             self.assertIn("p_active", res)
             self.assertIn("p_inactive", res)
+            self.assertIn("decision_margin", res)
+            self.assertIn("inference_time_ms", res)
             self.assertGreaterEqual(res["confidence"], 0.0)
             self.assertLessEqual(res["confidence"], 1.0)
             # QSVM has quantum specific metadata

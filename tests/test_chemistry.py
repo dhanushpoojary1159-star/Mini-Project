@@ -13,6 +13,7 @@ from core.chemistry import (
     compute_normalized_lipinski_radar_data,
     compute_nearest_neighbors_tanimoto,
     compute_applicability_domain_score,
+    compute_fingerprint_activation_summary,
     SAMPLE_MOLECULES
 )
 
@@ -82,19 +83,32 @@ class TestChemistryModule(unittest.TestCase):
         self.assertGreater(int(np.sum(fp)), 0)
 
     def test_normalized_lipinski_radar_data(self):
-        """Tests calculation of normalized Lipinski radar chart data."""
+        """Tests calculation of normalized Lipinski + Veber oral drug-likeness radar chart data."""
         smiles = SAMPLE_MOLECULES["Bexarotene"]["smiles"]
         _, _, mol = validate_smiles(smiles)
         props = get_molecular_properties(mol)
         radar = compute_normalized_lipinski_radar_data(props)
         self.assertIn("categories", radar)
-        self.assertEqual(len(radar["categories"]), 5)
-        self.assertEqual(len(radar["normalized_values"]), 5)
-        self.assertEqual(len(radar["standard_boundary"]), 5)
+        self.assertEqual(len(radar["categories"]), 6)
+        self.assertEqual(len(radar["normalized_values"]), 6)
+        self.assertEqual(len(radar["standard_boundary"]), 6)
         # All standard boundary limits must be exactly 1.0
         self.assertTrue(all(v == 1.0 for v in radar["standard_boundary"]))
         # Normalized MW for Bexarotene (~348.5 / 500) must be around ~0.7
         self.assertAlmostEqual(radar["normalized_values"][0], 348.48 / 500.0, delta=0.05)
+
+    def test_fingerprint_activation_summary(self):
+        """Tests Morgan fingerprint bit activation counts and aromatic/ring summary."""
+        smiles = SAMPLE_MOLECULES["Bexarotene"]["smiles"]
+        _, _, mol = validate_smiles(smiles)
+        fp = generate_morgan_fingerprint(mol)
+        summary = compute_fingerprint_activation_summary(mol, fp)
+        self.assertEqual(summary["total_bits"], 2048)
+        self.assertGreater(summary["active_bits"], 0)
+        self.assertEqual(summary["active_bits"] + summary["inactive_bits"], 2048)
+        self.assertGreaterEqual(summary["aromatic_rings"], 1)
+        self.assertGreaterEqual(summary["total_rings"], 2)
+        self.assertGreater(summary["heavy_atoms"], 0)
 
     def test_nearest_neighbors_tanimoto(self):
         """Tests nearest-neighbor structural similarity against ChEMBL reference set."""

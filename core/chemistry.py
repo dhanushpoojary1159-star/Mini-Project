@@ -22,7 +22,7 @@ os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "matplotlib_qml
 os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
 
 from rdkit import Chem, RDLogger
-from rdkit.Chem import Descriptors, AllChem, QED, DataStructs
+from rdkit.Chem import Descriptors, AllChem, QED, DataStructs, rdMolDescriptors
 from rdkit.Chem.Draw import rdMolDraw2D
 from PIL import Image
 
@@ -426,33 +426,37 @@ def generate_2d_structure_base64(mol: Chem.Mol, width: int = 380, height: int = 
 
 def compute_normalized_lipinski_radar_data(properties: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Computes normalized coordinates and reference thresholds for Lipinski's Rule of Five radar chart.
-    Standard thresholds: MW <= 500, LogP <= 5.0, HBD <= 5, HBA <= 10, TPSA <= 140.
-    Normalized coordinates <= 1.0 reside safely within the drug-likeness boundary.
+    Computes normalized coordinates and reference thresholds for oral drug-likeness radar chart
+    based on Lipinski's Rule of Five and Veber rules.
+    Standard thresholds: MW <= 500, LogP <= 5.0, HBD <= 5, HBA <= 10, TPSA <= 140, Rotatable Bonds <= 10.
+    Normalized coordinates <= 1.0 reside safely within the standard oral drug-likeness boundary.
     """
     mw = float(properties.get("molecular_weight", 0.0))
     alogp = float(properties.get("alogp", 0.0))
     hbd = float(properties.get("hbd", 0))
     hba = float(properties.get("hba", 0))
     tpsa = float(properties.get("polar_surface_area", 0.0))
+    rot_bonds = float(properties.get("rotatable_bonds", 0))
 
     norm_mw = round(mw / 500.0, 3)
     norm_logp = round(max(0.0, alogp) / 5.0, 3)
     norm_hbd = round(hbd / 5.0, 3)
     norm_hba = round(hba / 10.0, 3)
     norm_tpsa = round(tpsa / 140.0, 3)
+    norm_rot = round(rot_bonds / 10.0, 3)
 
     categories = [
         "Molecular Weight (≤ 500 g/mol)",
         "AlogP (≤ 5.0)",
         "H-Bond Donors (≤ 5)",
         "H-Bond Acceptors (≤ 10)",
-        "TPSA (≤ 140 Å²)"
+        "TPSA (≤ 140 Å²)",
+        "Rotatable Bonds (≤ 10)"
     ]
-    raw_values = [mw, alogp, int(hbd), int(hba), tpsa]
-    threshold_limits = [500.0, 5.0, 5, 10, 140.0]
-    normalized_values = [norm_mw, norm_logp, norm_hbd, norm_hba, norm_tpsa]
-    standard_boundary = [1.0, 1.0, 1.0, 1.0, 1.0]
+    raw_values = [mw, alogp, int(hbd), int(hba), tpsa, int(rot_bonds)]
+    threshold_limits = [500.0, 5.0, 5, 10, 140.0, 10]
+    normalized_values = [norm_mw, norm_logp, norm_hbd, norm_hba, norm_tpsa, norm_rot]
+    standard_boundary = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 
     return {
         "categories": categories,
@@ -460,6 +464,44 @@ def compute_normalized_lipinski_radar_data(properties: Dict[str, Any]) -> Dict[s
         "threshold_limits": threshold_limits,
         "normalized_values": normalized_values,
         "standard_boundary": standard_boundary
+    }
+
+
+def compute_fingerprint_activation_summary(mol: Chem.Mol, fp_vector: np.ndarray) -> Dict[str, Any]:
+    """
+    Computes Morgan circular fingerprint bit activation statistics (1s vs 0s)
+    and molecular ring / aromatic architecture details for the queried compound.
+    """
+    total_bits = len(fp_vector)
+    active_bits = int(np.sum(fp_vector))
+    inactive_bits = int(total_bits - active_bits)
+    density_pct = round((active_bits / total_bits) * 100, 2)
+
+    aromatic_rings = rdMolDescriptors.CalcNumAromaticRings(mol) if mol else 0
+    aliphatic_rings = rdMolDescriptors.CalcNumAliphaticRings(mol) if mol else 0
+    total_rings = rdMolDescriptors.CalcNumRings(mol) if mol else 0
+    aromatic_carbocycles = rdMolDescriptors.CalcNumAromaticCarbocycles(mol) if mol else 0
+    aromatic_heterocycles = rdMolDescriptors.CalcNumAromaticHeterocycles(mol) if mol else 0
+    saturated_rings = rdMolDescriptors.CalcNumSaturatedRings(mol) if mol else 0
+
+    heavy_atoms = mol.GetNumHeavyAtoms() if mol else 0
+    aromatic_atoms = sum(1 for a in mol.GetAtoms() if a.GetIsAromatic()) if mol else 0
+    aromatic_proportion = round(aromatic_atoms / max(1, heavy_atoms), 3)
+
+    return {
+        "total_bits": total_bits,
+        "active_bits": active_bits,
+        "inactive_bits": inactive_bits,
+        "bit_density_pct": density_pct,
+        "aromatic_rings": aromatic_rings,
+        "aliphatic_rings": aliphatic_rings,
+        "total_rings": total_rings,
+        "aromatic_carbocycles": aromatic_carbocycles,
+        "aromatic_heterocycles": aromatic_heterocycles,
+        "saturated_rings": saturated_rings,
+        "heavy_atoms": heavy_atoms,
+        "aromatic_atoms": aromatic_atoms,
+        "aromatic_proportion": aromatic_proportion
     }
 
 
