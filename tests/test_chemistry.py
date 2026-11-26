@@ -12,6 +12,7 @@ from core.chemistry import (
     generate_morgan_fingerprint,
     compute_normalized_lipinski_radar_data,
     compute_nearest_neighbors_tanimoto,
+    compute_applicability_domain_score,
     SAMPLE_MOLECULES
 )
 
@@ -106,6 +107,20 @@ class TestChemistryModule(unittest.TestCase):
         self.assertIn("chembl_id", neighbors[0])
         self.assertIn("ground_truth_label", neighbors[0])
         self.assertIn(neighbors[0]["ground_truth_label"], ["Active", "Inactive"])
+
+    def test_applicability_domain_score(self):
+        """Tests QSAR Applicability Domain score computation and tier classification."""
+        smiles = SAMPLE_MOLECULES["Bexarotene"]["smiles"]
+        _, _, mol = validate_smiles(smiles)
+        ad = compute_applicability_domain_score(mol)
+        self.assertIn("max_similarity", ad)
+        self.assertIn("tier", ad)
+        self.assertIn("tier_color", ad)
+        self.assertIn("interpretation", ad)
+        self.assertIn("nearest_compound", ad)
+        self.assertEqual(ad["tier"], "High")
+        self.assertGreaterEqual(ad["max_similarity"], 0.70)
+        self.assertIsNotNone(ad["nearest_compound"])
 
 
 if __name__ == "__main__":

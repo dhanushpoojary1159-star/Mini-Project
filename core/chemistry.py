@@ -522,3 +522,56 @@ def compute_nearest_neighbors_tanimoto(query_mol: Chem.Mol, top_k: int = 5) -> L
     # Sort descending by Tanimoto similarity
     results.sort(key=lambda x: x["tanimoto_similarity"], reverse=True)
     return results[:top_k]
+
+
+def compute_applicability_domain_score(query_mol: Chem.Mol) -> Dict[str, Any]:
+    """
+    Computes the QSAR Applicability Domain score based on maximum Tanimoto structural similarity
+    against the reference ChEMBL training cohort (2048-bit Morgan structural fingerprints).
+    Categorizes the molecule into:
+    - High (>= 0.70): Within core applicability domain (reliable interpolation)
+    - Moderate (0.40 - 0.69): Borderline applicability domain (partial analog overlap)
+    - Low (< 0.40): Outside primary domain (novel chemotype; extrapolation caution)
+    """
+    if query_mol is None:
+        return {
+            "max_similarity": 0.0,
+            "tier": "Unknown",
+            "tier_color": "#64748B",
+            "interpretation": "Unable to compute applicability domain for invalid chemical structure.",
+            "nearest_compound": None
+        }
+
+    neighbors = compute_nearest_neighbors_tanimoto(query_mol, top_k=1)
+    if not neighbors:
+        return {
+            "max_similarity": 0.0,
+            "tier": "Low",
+            "tier_color": "#EF4444",
+            "interpretation": "No reference compounds available in training repository.",
+            "nearest_compound": None
+        }
+
+    top_hit = neighbors[0]
+    max_sim = float(top_hit["tanimoto_similarity"])
+
+    if max_sim >= 0.70:
+        tier = "High"
+        tier_color = "#10B981"
+        desc = "Within core applicability domain. Strong structural analogs exist in the training cohort."
+    elif max_sim >= 0.40:
+        tier = "Moderate"
+        tier_color = "#F59E0B"
+        desc = "Borderline applicability domain. Partial scaffold or pharmacophore overlap with training cohort."
+    else:
+        tier = "Low"
+        tier_color = "#EF4444"
+        desc = "Outside primary applicability domain (distant chemotype). Predictions carry higher extrapolation uncertainty."
+
+    return {
+        "max_similarity": round(max_sim, 4),
+        "tier": tier,
+        "tier_color": tier_color,
+        "interpretation": desc,
+        "nearest_compound": top_hit
+    }

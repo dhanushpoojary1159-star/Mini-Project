@@ -348,11 +348,60 @@ def generate_cancer_discovery_pdf(
     except Exception as e:
         print(f"[PDFGenerator] Warning: Chart rendering skipped: {e}")
 
-    # 4. Standard VTU Benchmark Comparison Table
-    elements.append(Paragraph("4. Objective 3 — Model Performance Benchmark Evaluation", h2_style))
+    # 4. Table-RAG Discovery Synthesis
+    elements.append(Paragraph("4. Table-RAG Module Evidence-Grounded Scientific Synthesis", h2_style))
+    summary_clean = rag_summary or (
+        "The molecular candidate was evaluated using 2048-bit Morgan structural fingerprints extracted via RDKit. "
+        "The Classical Support Vector Machine and Random Forest classifiers exhibited consistent classification agreement. "
+        "The Quantum Support Vector Machine (QSVM) was mapped using a 4-qubit parameterized ZZ-feature map simulating "
+        "quantum kernel fidelity in Hilbert space. Predictions are computational results supporting candidate screening."
+    )
+    # Strip any Markdown formatting tags for clean ReportLab paragraph parsing
+    summary_clean = summary_clean.replace("### ", "").replace("`", "").replace("> [!NOTE]", "<b>Note:</b>")
+    summary_clean = summary_clean.replace("\n", "<br/>")
+
+    rag_box = Table([[Paragraph(summary_clean, body_style)]], colWidths=[7.3 * inch])
+    rag_box.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#F0F9FF')),
+        ('BOX', (0, 0), (-1, -1), 1, colors.HexColor('#BAE6FD')),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+    ]))
+    elements.append(rag_box)
+    elements.append(Spacer(1, 10))
+
+    # 5. Methodology & Dataset Appendix
+    elements.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor('#CBD5E1'), spaceBefore=4, spaceAfter=8))
+    elements.append(Paragraph("5. Methodology & Dataset Appendix", h2_style))
+
+    # ChEMBL Dataset & Target Assay Metadata Block
+    appendix_text = (
+        "<b>ChEMBL Reference Cohort:</b> 217 oncology-screened compounds (29 Active, 188 Inactive) encoded via "
+        "2048-bit Morgan structural fingerprints (ECFP4 equivalent, radius=2).<br/>"
+        "<b>Target Bioactivity Assay Panel:</b> Epidermal Growth Factor Receptor (EGFR, CHEMBL203), "
+        "B-Raf Kinase (BRAF, CHEMBL5145), Cyclin-Dependent Kinases 4 & 6 (CDK4, CHEMBL226; CDK6, CHEMBL3430912), "
+        "and Poly [ADP-ribose] Polymerase 1 (PARP1, CHEMBL3105).<br/>"
+        "<b>Bioactivity Standard:</b> Active: IC<sub>50</sub> &le; 1.0 &mu;M (pIC<sub>50</sub> &ge; 6.0) &nbsp;|&nbsp; "
+        "Inactive: IC<sub>50</sub> &gt; 10.0 &mu;M (pIC<sub>50</sub> &lt; 5.0)."
+    )
+    appendix_meta_table = Table([[Paragraph(appendix_text, meta_style)]], colWidths=[7.3 * inch])
+    appendix_meta_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#F8FAFC')),
+        ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
+        ('TOPPADDING', (0, 0), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+    ]))
+    elements.append(appendix_meta_table)
+    elements.append(Spacer(1, 6))
+
+    # Global Model Performance Benchmark Table
     bench_data = [
         [
-            Paragraph("<b>Model</b>", body_bold),
+            Paragraph("<b>Model Architecture</b>", body_bold),
             Paragraph("<b>Accuracy</b>", body_bold),
             Paragraph("<b>Precision</b>", body_bold),
             Paragraph("<b>Recall</b>", body_bold),
@@ -416,30 +465,6 @@ def generate_cancer_discovery_pdf(
         ('RIGHTPADDING', (0, 0), (-1, -1), 6),
     ]))
     elements.append(nisq_box)
-    elements.append(Spacer(1, 6))
-
-    # 5. Table-RAG Discovery Synthesis
-    elements.append(Paragraph("5. Table-RAG Module Evidence-Grounded Scientific Synthesis", h2_style))
-    summary_clean = rag_summary or (
-        "The molecular candidate was evaluated using 2048-bit Morgan structural fingerprints extracted via RDKit. "
-        "The Classical Support Vector Machine and Random Forest classifiers exhibited consistent classification agreement. "
-        "The Quantum Support Vector Machine (QSVM) was mapped using a 4-qubit parameterized ZZ-feature map simulating "
-        "quantum kernel fidelity in Hilbert space. Predictions are computational results supporting candidate screening."
-    )
-    # Strip any Markdown formatting tags for clean ReportLab paragraph parsing
-    summary_clean = summary_clean.replace("### ", "").replace("`", "").replace("> [!NOTE]", "<b>Note:</b>")
-    summary_clean = summary_clean.replace("\n", "<br/>")
-
-    rag_box = Table([[Paragraph(summary_clean, body_style)]], colWidths=[7.3 * inch])
-    rag_box.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#F0F9FF')),
-        ('BOX', (0, 0), (-1, -1), 1, colors.HexColor('#BAE6FD')),
-        ('TOPPADDING', (0, 0), (-1, -1), 6),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-        ('LEFTPADDING', (0, 0), (-1, -1), 8),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
-    ]))
-    elements.append(rag_box)
 
     doc.build(elements)
     return buf.getvalue()
