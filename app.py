@@ -12,6 +12,7 @@ import io
 import pandas as pd
 import numpy as np
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 from PIL import Image
 
@@ -30,6 +31,8 @@ from core.chemistry import (
     get_molecular_properties,
     generate_morgan_fingerprint,
     generate_2d_structure_image_bytes,
+    compute_normalized_lipinski_radar_data,
+    compute_nearest_neighbors_tanimoto,
     SAMPLE_MOLECULES
 )
 from core.models import model_manager
@@ -388,6 +391,187 @@ with tab1:
                             "Benchmark Accuracy": f"{p_info['benchmark_accuracy'] * 100:.1f}%"
                         })
                 st.dataframe(pd.DataFrame(pred_table_data), use_container_width=True, hide_index=True)
+
+                # ----------------- POST-PREDICTION VISUAL ANALYTICS (PLOTLY) ----------------- #
+                st.markdown("---")
+                st.markdown("##### 📈 Post-Prediction Visual Analytics")
+                st.caption("Interactive computational analytics detailing model consensus, Lipinski drug-likeness radar profile, chemical space projection, and structural similarity.")
+
+                # Row 1: Model Confidence Chart & Drug-Likeness Radar Chart
+                col_chart1, col_chart2 = st.columns(2)
+
+                with col_chart1:
+                    models_display = []
+                    active_confs = []
+                    inactive_confs = []
+                    for k, dname in [("svm", "Classical SVM"), ("rf", "Random Forest"), ("qsvm", "QSVM (Quantum)")]:
+                        if k in preds:
+                            models_display.append(dname)
+                            active_confs.append(preds[k]["p_active"] * 100)
+                            inactive_confs.append(preds[k]["p_inactive"] * 100)
+
+                    fig_conf = go.Figure()
+                    fig_conf.add_trace(go.Bar(
+                        x=models_display,
+                        y=active_confs,
+                        name="Active Probability",
+                        marker_color="#10B981",
+                        text=[f"{v:.1f}%" for v in active_confs],
+                        textposition="outside"
+                    ))
+                    fig_conf.add_trace(go.Bar(
+                        x=models_display,
+                        y=inactive_confs,
+                        name="Inactive Probability",
+                        marker_color="#EF4444",
+                        text=[f"{v:.1f}%" for v in inactive_confs],
+                        textposition="outside"
+                    ))
+                    fig_conf.add_hline(
+                        y=50.0,
+                        line_dash="dash",
+                        line_color="#64748B",
+                        annotation_text="Decision Threshold (50%)",
+                        annotation_position="top right"
+                    )
+                    fig_conf.update_layout(
+                        barmode="group",
+                        yaxis=dict(title="Probability (%)", range=[0, 118]),
+                        title="Model Confidence & Consensus",
+                        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+                        paper_bgcolor="#FFFFFF",
+                        plot_bgcolor="#F8FAFC",
+                        font=dict(family="Inter, sans-serif", color="#0F172A"),
+                        height=370,
+                        margin=dict(t=50, b=40, l=40, r=20)
+                    )
+                    st.plotly_chart(fig_conf, use_container_width=True)
+
+                with col_chart2:
+                    radar_data = compute_normalized_lipinski_radar_data(props)
+                    r_categories = radar_data["categories"] + [radar_data["categories"][0]]
+                    r_mol = radar_data["normalized_values"] + [radar_data["normalized_values"][0]]
+                    r_std = radar_data["standard_boundary"] + [radar_data["standard_boundary"][0]]
+
+                    fig_radar = go.Figure()
+                    fig_radar.add_trace(go.Scatterpolar(
+                        r=r_std,
+                        theta=r_categories,
+                        fill='toself',
+                        name="Standard Limit (1.0 = Max)",
+                        line=dict(color="#94A3B8", dash="dash"),
+                        fillcolor="rgba(148, 163, 184, 0.15)"
+                    ))
+                    fig_radar.add_trace(go.Scatterpolar(
+                        r=r_mol,
+                        theta=r_categories,
+                        fill='toself',
+                        name=f"{mol_name_input.strip()} Profile",
+                        line=dict(color="#0284C7", width=2.5),
+                        fillcolor="rgba(2, 132, 199, 0.35)",
+                        text=[f"Actual: {val}" for val in radar_data["raw_values"]] + [f"Actual: {radar_data['raw_values'][0]}"],
+                        hoverinfo="theta+text+r"
+                    ))
+                    fig_radar.update_layout(
+                        polar=dict(
+                            radialaxis=dict(visible=True, range=[0, max(1.5, max(r_mol) + 0.2)], tickfont=dict(size=9)),
+                        ),
+                        title="Drug-Likeness Radar Chart (Lipinski's Rule of 5)",
+                        legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="right", x=1),
+                        paper_bgcolor="#FFFFFF",
+                        font=dict(family="Inter, sans-serif", color="#0F172A"),
+                        height=370,
+                        margin=dict(t=50, b=40, l=40, r=40)
+                    )
+                    st.plotly_chart(fig_radar, use_container_width=True)
+
+                # Row 2: Chemical Space Map & Nearest-Neighbor Tanimoto Similarity
+                col_chart3, col_chart4 = st.columns(2)
+
+                with col_chart3:
+                    chem_space = model_mgr.get_chemical_space_2d_pca(fp, query_name=mol_name_input.strip())
+                    df_chem = pd.DataFrame(chem_space["reference_points"])
+                    q_pt = chem_space["query_point"]
+                    var_exp = chem_space["explained_variance"]
+
+                    fig_pca = px.scatter(
+                        df_chem,
+                        x="pca_1",
+                        y="pca_2",
+                        color="color_group",
+                        hover_data={"name": True, "chembl_id": True, "label": True, "pca_1": False, "pca_2": False, "color_group": False},
+                        color_discrete_map={
+                            "Active (Oncology)": "#10B981",
+                            "Inactive (Control)": "#94A3B8"
+                        },
+                        labels={
+                            "pca_1": f"PCA Component 1 ({var_exp[0]}% var)",
+                            "pca_2": f"PCA Component 2 ({var_exp[1]}% var)",
+                            "color_group": "Cohort"
+                        },
+                        title="Chemical Space Map (2D PCA Projection)"
+                    )
+                    fig_pca.add_trace(go.Scatter(
+                        x=[q_pt["pca_1"]],
+                        y=[q_pt["pca_2"]],
+                        mode="markers+text",
+                        marker=dict(
+                            symbol="star",
+                            size=18,
+                            color="#F59E0B",
+                            line=dict(color="#B45309", width=2)
+                        ),
+                        name=f"Queried: {q_pt['name']}",
+                        text=[q_pt['name']],
+                        textposition="top center",
+                        hovertext=[f"Queried Candidate: {q_pt['name']}<br>PCA1: {q_pt['pca_1']}<br>PCA2: {q_pt['pca_2']}"],
+                        hoverinfo="text"
+                    ))
+                    fig_pca.update_layout(
+                        paper_bgcolor="#FFFFFF",
+                        plot_bgcolor="#F8FAFC",
+                        font=dict(family="Inter, sans-serif", color="#0F172A"),
+                        height=370,
+                        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+                        margin=dict(t=50, b=40, l=40, r=20)
+                    )
+                    st.plotly_chart(fig_pca, use_container_width=True)
+
+                with col_chart4:
+                    nn_neighbors = compute_nearest_neighbors_tanimoto(mol_obj, top_k=5)
+                    df_nn = pd.DataFrame(nn_neighbors)
+                    df_nn["display_name"] = df_nn.apply(lambda r: f"{r['name']} ({r['chembl_id']})", axis=1)
+
+                    fig_nn = px.bar(
+                        df_nn,
+                        x="tanimoto_similarity",
+                        y="display_name",
+                        orientation="h",
+                        color="ground_truth_label",
+                        color_discrete_map={
+                            "Active": "#10B981",
+                            "Inactive": "#EF4444"
+                        },
+                        text="tanimoto_similarity",
+                        labels={
+                            "tanimoto_similarity": "Tanimoto Structural Similarity",
+                            "display_name": "Reference Compound",
+                            "ground_truth_label": "Ground Truth"
+                        },
+                        title="Nearest-Neighbor Tanimoto Similarity (Top 5)"
+                    )
+                    fig_nn.update_traces(texttemplate='%{text:.3f}', textposition='outside')
+                    fig_nn.update_layout(
+                        xaxis=dict(range=[0, 1.15], title="Tanimoto Structural Similarity (0 - 1.0)"),
+                        yaxis=dict(autorange="reversed", title=""),
+                        paper_bgcolor="#FFFFFF",
+                        plot_bgcolor="#F8FAFC",
+                        font=dict(family="Inter, sans-serif", color="#0F172A"),
+                        height=370,
+                        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+                        margin=dict(t=50, b=40, l=40, r=20)
+                    )
+                    st.plotly_chart(fig_nn, use_container_width=True)
 
                 # Download Buttons
                 st.markdown("---")

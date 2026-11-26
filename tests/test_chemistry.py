@@ -10,6 +10,8 @@ from core.chemistry import (
     verify_molecule_and_smiles,
     get_molecular_properties,
     generate_morgan_fingerprint,
+    compute_normalized_lipinski_radar_data,
+    compute_nearest_neighbors_tanimoto,
     SAMPLE_MOLECULES
 )
 
@@ -77,6 +79,33 @@ class TestChemistryModule(unittest.TestCase):
         self.assertTrue(np.issubdtype(fp.dtype, np.integer))
         # Ensure it contains both 0 and 1
         self.assertGreater(int(np.sum(fp)), 0)
+
+    def test_normalized_lipinski_radar_data(self):
+        """Tests calculation of normalized Lipinski radar chart data."""
+        smiles = SAMPLE_MOLECULES["Bexarotene"]["smiles"]
+        _, _, mol = validate_smiles(smiles)
+        props = get_molecular_properties(mol)
+        radar = compute_normalized_lipinski_radar_data(props)
+        self.assertIn("categories", radar)
+        self.assertEqual(len(radar["categories"]), 5)
+        self.assertEqual(len(radar["normalized_values"]), 5)
+        self.assertEqual(len(radar["standard_boundary"]), 5)
+        # All standard boundary limits must be exactly 1.0
+        self.assertTrue(all(v == 1.0 for v in radar["standard_boundary"]))
+        # Normalized MW for Bexarotene (~348.5 / 500) must be around ~0.7
+        self.assertAlmostEqual(radar["normalized_values"][0], 348.48 / 500.0, delta=0.05)
+
+    def test_nearest_neighbors_tanimoto(self):
+        """Tests nearest-neighbor structural similarity against ChEMBL reference set."""
+        smiles = SAMPLE_MOLECULES["Bexarotene"]["smiles"]
+        _, _, mol = validate_smiles(smiles)
+        neighbors = compute_nearest_neighbors_tanimoto(mol, top_k=5)
+        self.assertEqual(len(neighbors), 5)
+        # Top neighbor must have high similarity (Bexarotene itself is in the dataset with similarity 1.0)
+        self.assertGreaterEqual(neighbors[0]["tanimoto_similarity"], 0.95)
+        self.assertIn("chembl_id", neighbors[0])
+        self.assertIn("ground_truth_label", neighbors[0])
+        self.assertIn(neighbors[0]["ground_truth_label"], ["Active", "Inactive"])
 
 
 if __name__ == "__main__":

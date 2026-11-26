@@ -13,8 +13,9 @@ import json
 import urllib.request
 import urllib.parse
 import warnings
-from typing import Dict, Any, Tuple, Optional
+from typing import Dict, Any, Tuple, Optional, List
 import numpy as np
+import pandas as pd
 
 # Configure writable cache directory for Matplotlib before any imports
 os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "matplotlib_qml")
@@ -421,3 +422,103 @@ def generate_2d_structure_base64(mol: Chem.Mol, width: int = 380, height: int = 
     """Generates base64-encoded PNG string for inline HTML/web/API delivery."""
     img_bytes = generate_2d_structure_image_bytes(mol, width, height)
     return base64.b64encode(img_bytes).decode('utf-8')
+
+
+def compute_normalized_lipinski_radar_data(properties: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Computes normalized coordinates and reference thresholds for Lipinski's Rule of Five radar chart.
+    Standard thresholds: MW <= 500, LogP <= 5.0, HBD <= 5, HBA <= 10, TPSA <= 140.
+    Normalized coordinates <= 1.0 reside safely within the drug-likeness boundary.
+    """
+    mw = float(properties.get("molecular_weight", 0.0))
+    alogp = float(properties.get("alogp", 0.0))
+    hbd = float(properties.get("hbd", 0))
+    hba = float(properties.get("hba", 0))
+    tpsa = float(properties.get("polar_surface_area", 0.0))
+
+    norm_mw = round(mw / 500.0, 3)
+    norm_logp = round(max(0.0, alogp) / 5.0, 3)
+    norm_hbd = round(hbd / 5.0, 3)
+    norm_hba = round(hba / 10.0, 3)
+    norm_tpsa = round(tpsa / 140.0, 3)
+
+    categories = [
+        "Molecular Weight (≤ 500 g/mol)",
+        "AlogP (≤ 5.0)",
+        "H-Bond Donors (≤ 5)",
+        "H-Bond Acceptors (≤ 10)",
+        "TPSA (≤ 140 Å²)"
+    ]
+    raw_values = [mw, alogp, int(hbd), int(hba), tpsa]
+    threshold_limits = [500.0, 5.0, 5, 10, 140.0]
+    normalized_values = [norm_mw, norm_logp, norm_hbd, norm_hba, norm_tpsa]
+    standard_boundary = [1.0, 1.0, 1.0, 1.0, 1.0]
+
+    return {
+        "categories": categories,
+        "raw_values": raw_values,
+        "threshold_limits": threshold_limits,
+        "normalized_values": normalized_values,
+        "standard_boundary": standard_boundary
+    }
+
+
+_DATASET_CACHE = None
+
+def _get_dataset_cache() -> List[Dict[str, Any]]:
+    """Loads and caches reference compounds from cleaned_dataset.csv for high-speed similarity lookup."""
+    global _DATASET_CACHE
+    if _DATASET_CACHE is None:
+        if os.path.exists(CLEANED_CSV_PATH):
+            try:
+                df = pd.read_csv(CLEANED_CSV_PATH)
+                entries = []
+                for _, row in df.iterrows():
+                    smi = str(row.get("smiles", ""))
+                    cid = str(row.get("Compound ChEMBL ID", ""))
+                    name = str(row.get("Name", "")) if pd.notna(row.get("Name")) and row.get("Name") else cid
+                    label = int(row.get("clinical_label", 0))
+                    mol = Chem.MolFromSmiles(smi)
+                    if mol is not None:
+                        fp = AllChem.GetMorganFingerprintAsBitVect(mol, radius=2, nBits=2048)
+                        entries.append({
+                            "chembl_id": cid,
+                            "name": name,
+                            "smiles": smi,
+                            "clinical_label": label,
+                            "fp_bitvect": fp
+                        })
+                _DATASET_CACHE = entries
+            except Exception:
+                _DATASET_CACHE = []
+        else:
+            _DATASET_CACHE = []
+    return _DATASET_CACHE
+
+
+def compute_nearest_neighbors_tanimoto(query_mol: Chem.Mol, top_k: int = 5) -> List[Dict[str, Any]]:
+    """
+    Computes Morgan fingerprint Tanimoto structural similarity between the query molecule
+    and all reference compounds in the ChEMBL dataset, returning the top_k most similar compounds.
+    """
+    if query_mol is None:
+        return []
+
+    query_fp = AllChem.GetMorganFingerprintAsBitVect(query_mol, radius=2, nBits=2048)
+    cache = _get_dataset_cache()
+
+    results = []
+    for item in cache:
+        sim = float(DataStructs.TanimotoSimilarity(query_fp, item["fp_bitvect"]))
+        results.append({
+            "chembl_id": item["chembl_id"],
+            "name": item["name"],
+            "smiles": item["smiles"],
+            "tanimoto_similarity": round(sim, 4),
+            "ground_truth_label": "Active" if item["clinical_label"] == 1 else "Inactive",
+            "is_active": (item["clinical_label"] == 1)
+        })
+
+    # Sort descending by Tanimoto similarity
+    results.sort(key=lambda x: x["tanimoto_similarity"], reverse=True)
+    return results[:top_k]

@@ -11,6 +11,10 @@ Includes:
 
 import io
 from typing import Dict, Any, List, Optional
+import numpy as np
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -20,7 +24,89 @@ from reportlab.platypus import (
 from reportlab.lib.units import inch
 from PIL import Image
 
-from core.chemistry import generate_2d_structure_image_bytes, validate_smiles, get_molecular_properties
+from core.chemistry import (
+    generate_2d_structure_image_bytes,
+    validate_smiles,
+    get_molecular_properties,
+    compute_normalized_lipinski_radar_data
+)
+
+
+def generate_static_confidence_chart_png(predictions: Dict[str, Any], width: float = 3.5, height: float = 2.0) -> bytes:
+    """Renders a static PNG of the Model Confidence & Consensus Chart using Matplotlib for ReportLab embedding."""
+    models = ["Classical SVM", "Random Forest", "QSVM (Quantum)"]
+    keys = ["svm", "rf", "qsvm"]
+    p_act = [predictions.get(k, {}).get("p_active", 0.0) * 100 for k in keys]
+    p_inact = [predictions.get(k, {}).get("p_inactive", 0.0) * 100 for k in keys]
+
+    x = np.arange(len(models))
+    bar_width = 0.32
+
+    fig, ax = plt.subplots(figsize=(width, height), dpi=140)
+    fig.patch.set_facecolor('#FFFFFF')
+    ax.set_facecolor('#F8FAFC')
+
+    bars1 = ax.bar(x - bar_width/2, p_act, bar_width, label='Active Prob.', color='#10B981', edgecolor='#059669', linewidth=0.8)
+    bars2 = ax.bar(x + bar_width/2, p_inact, bar_width, label='Inactive Prob.', color='#EF4444', edgecolor='#DC2626', linewidth=0.8)
+
+    ax.axhline(50, color='#64748B', linestyle='--', linewidth=0.8, label='Threshold (50%)')
+    ax.set_ylabel('Probability (%)', fontsize=7.5, color='#0F172A')
+    ax.set_title('Model Confidence & Consensus', fontsize=8.5, fontweight='bold', color='#0F172A', pad=5)
+    ax.set_xticks(x)
+    ax.set_xticklabels(models, fontsize=7)
+    ax.set_ylim(0, 115)
+    ax.tick_params(colors='#334155', labelsize=7)
+    ax.legend(fontsize=6.5, loc='upper right', framealpha=0.9)
+    ax.grid(axis='y', linestyle=':', alpha=0.5, color='#CBD5E1')
+
+    for bar in bars1:
+        h = bar.get_height()
+        ax.annotate(f'{h:.0f}%', (bar.get_x() + bar.get_width() / 2, h), ha='center', va='bottom', fontsize=6, color='#047857', xytext=(0, 1), textcoords='offset points')
+    for bar in bars2:
+        h = bar.get_height()
+        ax.annotate(f'{h:.0f}%', (bar.get_x() + bar.get_width() / 2, h), ha='center', va='bottom', fontsize=6, color='#B91C1C', xytext=(0, 1), textcoords='offset points')
+
+    plt.tight_layout()
+    buf = io.BytesIO()
+    plt.savefig(buf, format='png', bbox_inches='tight', dpi=140)
+    plt.close(fig)
+    return buf.getvalue()
+
+
+def generate_static_radar_chart_png(properties: Dict[str, Any], compound_name: str = "Candidate", width: float = 3.5, height: float = 2.0) -> bytes:
+    """Renders a static PNG of the Lipinski Rule of 5 Radar Chart using Matplotlib for ReportLab embedding."""
+    radar_data = compute_normalized_lipinski_radar_data(properties)
+    labels = ["MW (≤500)", "LogP (≤5.0)", "HBD (≤5)", "HBA (≤10)", "TPSA (≤140)"]
+    num_vars = len(labels)
+    angles = np.linspace(0, 2 * np.pi, num_vars, endpoint=False).tolist()
+
+    angles += angles[:1]
+    values = radar_data["normalized_values"] + radar_data["normalized_values"][:1]
+    boundary = [1.0] * (num_vars + 1)
+
+    fig, ax = plt.subplots(figsize=(width, height), subplot_kw=dict(polar=True), dpi=140)
+    fig.patch.set_facecolor('#FFFFFF')
+    ax.set_facecolor('#F8FAFC')
+
+    ax.plot(angles, boundary, color='#94A3B8', linewidth=1.1, linestyle='--', label='Standard Limit')
+    ax.fill(angles, boundary, color='#94A3B8', alpha=0.12)
+
+    ax.plot(angles, values, color='#0284C7', linewidth=1.6, label=compound_name[:12])
+    ax.fill(angles, values, color='#0284C7', alpha=0.25)
+
+    ax.set_xticks(angles[:-1])
+    ax.set_xticklabels(labels, fontsize=6.5, color='#0F172A')
+    max_val = max(1.5, max(radar_data["normalized_values"]) + 0.2)
+    ax.set_ylim(0, max_val)
+    ax.tick_params(labelsize=6, colors='#64748B')
+    ax.set_title('Lipinski Rule of 5 Profile', fontsize=8.5, fontweight='bold', color='#0F172A', pad=8)
+    ax.legend(loc='upper right', bbox_to_anchor=(1.35, 1.1), fontsize=6, framealpha=0.9)
+
+    plt.tight_layout()
+    buf = io.BytesIO()
+    plt.savefig(buf, format='png', bbox_inches='tight', dpi=140)
+    plt.close(fig)
+    return buf.getvalue()
 
 
 def generate_cancer_discovery_pdf(
@@ -241,8 +327,29 @@ def generate_cancer_discovery_pdf(
     elements.append(pred_table)
     elements.append(Spacer(1, 8))
 
+    # 3. Post-Prediction Visual Analytics (Confidence Breakdown & Drug-Likeness Radar)
+    elements.append(Paragraph("3. Post-Prediction Visual Analytics (Confidence Breakdown & Drug-Likeness Radar)", h2_style))
+    try:
+        conf_png = generate_static_confidence_chart_png(predictions, width=3.5, height=2.0)
+        radar_png = generate_static_radar_chart_png(properties, compound_name=compound_name, width=3.5, height=2.0)
+        conf_rl_img = RLImage(io.BytesIO(conf_png), width=3.5 * inch, height=2.0 * inch)
+        radar_rl_img = RLImage(io.BytesIO(radar_png), width=3.5 * inch, height=2.0 * inch)
+        charts_table = Table([[conf_rl_img, radar_rl_img]], colWidths=[3.65 * inch, 3.65 * inch])
+        charts_table.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+            ('TOPPADDING', (0, 0), (-1, -1), 2),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+        ]))
+        elements.append(charts_table)
+        elements.append(Spacer(1, 8))
+    except Exception as e:
+        print(f"[PDFGenerator] Warning: Chart rendering skipped: {e}")
+
     # 4. Standard VTU Benchmark Comparison Table
-    elements.append(Paragraph("3. Objective 3 — Model Performance Benchmark Evaluation", h2_style))
+    elements.append(Paragraph("4. Objective 3 — Model Performance Benchmark Evaluation", h2_style))
     bench_data = [
         [
             Paragraph("<b>Model</b>", body_bold),
@@ -312,7 +419,7 @@ def generate_cancer_discovery_pdf(
     elements.append(Spacer(1, 6))
 
     # 5. Table-RAG Discovery Synthesis
-    elements.append(Paragraph("4. Table-RAG Module Evidence-Grounded Scientific Synthesis", h2_style))
+    elements.append(Paragraph("5. Table-RAG Module Evidence-Grounded Scientific Synthesis", h2_style))
     summary_clean = rag_summary or (
         "The molecular candidate was evaluated using 2048-bit Morgan structural fingerprints extracted via RDKit. "
         "The Classical Support Vector Machine and Random Forest classifiers exhibited consistent classification agreement. "

@@ -223,6 +223,8 @@ class CancerDiscoveryModelManager:
         self.qsvm_intercept: float = 0.0
         self.dataset_df: Optional[pd.DataFrame] = None
         self.fingerprints_df: Optional[pd.DataFrame] = None
+        self.pca_2d: Optional[PCA] = None
+        self.cached_2d_points: Optional[List[Dict[str, Any]]] = None
         self.is_initialized = False
 
     def initialize(self):
@@ -414,6 +416,60 @@ class CancerDiscoveryModelManager:
             "mean_molecular_weight": round(mean_mw, 2),
             "mean_logp": round(mean_logp, 2),
             "source": "ChEMBL Anticancer Bioactivity Dataset"
+        }
+
+    def get_chemical_space_2d_pca(self, query_fp: np.ndarray, query_name: str = "Queried Molecule") -> Dict[str, Any]:
+        """
+        Projects 2048-bit Morgan Fingerprints of the reference ChEMBL cohort into 2D via PCA,
+        and projects the queried molecule into the same coordinate space for chemical space visualization.
+        """
+        if not self.is_initialized:
+            self.initialize()
+
+        if self.pca_2d is None or self.cached_2d_points is None:
+            feature_cols = [c for c in self.fingerprints_df.columns if c.startswith("bit_")]
+            X_all = self.fingerprints_df[feature_cols].values
+            y_all = self.fingerprints_df["clinical_label"].values
+
+            pca = PCA(n_components=2, random_state=42)
+            coords_2d = pca.fit_transform(X_all)
+            self.pca_2d = pca
+
+            points = []
+            for i in range(len(self.fingerprints_df)):
+                cid = str(self.fingerprints_df.iloc[i]["chembl_id"])
+                name = cid
+                if self.dataset_df is not None and i < len(self.dataset_df):
+                    raw_n = self.dataset_df.iloc[i].get("Name")
+                    if pd.notna(raw_n) and str(raw_n).strip():
+                        name = str(raw_n).strip()
+                points.append({
+                    "chembl_id": cid,
+                    "name": name,
+                    "pca_1": round(float(coords_2d[i, 0]), 4),
+                    "pca_2": round(float(coords_2d[i, 1]), 4),
+                    "label": "Active" if y_all[i] == 1 else "Inactive",
+                    "color_group": "Active (Oncology)" if y_all[i] == 1 else "Inactive (Control)"
+                })
+            self.cached_2d_points = points
+
+        # Project query fingerprint
+        q_vec = query_fp.reshape(1, -1)
+        q_2d = self.pca_2d.transform(q_vec)[0]
+
+        var_ratio = [
+            round(float(self.pca_2d.explained_variance_ratio_[0]) * 100, 1),
+            round(float(self.pca_2d.explained_variance_ratio_[1]) * 100, 1)
+        ]
+
+        return {
+            "reference_points": self.cached_2d_points,
+            "query_point": {
+                "name": query_name,
+                "pca_1": round(float(q_2d[0]), 4),
+                "pca_2": round(float(q_2d[1]), 4)
+            },
+            "explained_variance": var_ratio
         }
 
 

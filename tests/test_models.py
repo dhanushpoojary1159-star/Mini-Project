@@ -14,6 +14,10 @@ from core.models import (
     QuantumKernelSimulator,
     PENNYLANE_AVAILABLE
 )
+from core.pdf_generator import (
+    generate_static_confidence_chart_png,
+    generate_static_radar_chart_png
+)
 
 
 class TestModelsModule(unittest.TestCase):
@@ -90,6 +94,43 @@ class TestModelsModule(unittest.TestCase):
                 self.assertIn("quantum_fidelity", res)
                 self.assertEqual(res["qubits"], 4)
                 self.assertEqual(res["hilbert_dimension"], 16)
+
+    def test_chemical_space_2d_pca(self):
+        """Tests 2D PCA chemical space projection of dataset and query molecule."""
+        fp = np.zeros(2048, dtype=np.int8)
+        fp[[10, 20, 30, 40]] = 1
+        space = model_manager.get_chemical_space_2d_pca(fp, query_name="Test Molecule")
+        self.assertIn("reference_points", space)
+        self.assertIn("query_point", space)
+        self.assertIn("explained_variance", space)
+        self.assertEqual(len(space["reference_points"]), 217)
+        self.assertIn("pca_1", space["query_point"])
+        self.assertIn("pca_2", space["query_point"])
+        self.assertEqual(len(space["explained_variance"]), 2)
+
+    def test_static_chart_png_generation(self):
+        """Tests that static PNG charts for ReportLab PDF reports are rendered validly."""
+        preds = {
+            "svm": {"p_active": 0.85, "p_inactive": 0.15},
+            "rf": {"p_active": 0.80, "p_inactive": 0.20},
+            "qsvm": {"p_active": 0.65, "p_inactive": 0.35}
+        }
+        props = {
+            "molecular_weight": 348.48,
+            "alogp": 4.2,
+            "hbd": 1,
+            "hba": 2,
+            "polar_surface_area": 37.3
+        }
+        conf_png = generate_static_confidence_chart_png(preds)
+        radar_png = generate_static_radar_chart_png(props, compound_name="Bexarotene")
+        self.assertIsInstance(conf_png, bytes)
+        self.assertGreater(len(conf_png), 1000)
+        self.assertIsInstance(radar_png, bytes)
+        self.assertGreater(len(radar_png), 1000)
+        # Verify PNG signature (first 8 bytes: \x89PNG\r\n\x1a\n)
+        self.assertEqual(conf_png[:8], b'\x89PNG\r\n\x1a\n')
+        self.assertEqual(radar_png[:8], b'\x89PNG\r\n\x1a\n')
 
 
 if __name__ == "__main__":
