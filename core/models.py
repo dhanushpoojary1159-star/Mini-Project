@@ -1,11 +1,10 @@
 """
 Quantum Cancer Therapeutics Discovery - Machine Learning & Quantum Models Module
 Implements:
-1. Classical Support Vector Machine (SVM) with RBF Kernel & Probability Calibration
-2. Random Forest Ensemble Classifier with Probability Calibration
-3. Quantum Support Vector Machine (QSVM) with 6-Qubit ZZFeatureMap (reps=2, linear entanglement) & PennyLane
-4. Leakage-free preprocessing (VarianceThreshold, StandardScaler -> PCA(6) -> MinMaxScaler)
-5. Tuned optimal decision thresholds (theta*) and dynamic benchmark metrics loader (data/metrics.json)
+1. Classical Support Vector Machine (SVM: RBF, C=10, class_weight='balanced', probability=True)
+2. Random Forest Ensemble Classifier (300 trees, max_depth=None, class_weight='balanced')
+3. Quantum Support Vector Machine (QSVM: PCA(6) -> MinMaxScaler(0, pi) -> 6-Qubit ZZFeatureMap Fidelity Kernel)
+4. Dynamic benchmark metrics loader from real cross-validation & stratified split evaluations (data/metrics.json)
 """
 
 import os
@@ -20,10 +19,8 @@ from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.svm import SVC
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.decomposition import PCA
-from sklearn.preprocessing import MinMaxScaler, StandardScaler
-from sklearn.feature_selection import VarianceThreshold
+from sklearn.preprocessing import MinMaxScaler
 from sklearn.pipeline import Pipeline
-from sklearn.calibration import CalibratedClassifierCV
 import joblib
 
 # Suppress sklearn/runtime deprecation warnings for clean output
@@ -48,7 +45,7 @@ METRICS_JSON_PATH = os.path.join(DATA_DIR, "metrics.json")
 
 def load_benchmark_metrics() -> Dict[str, Any]:
     """
-    Dynamically loads real cross-validation and scaffold split benchmark metrics from data/metrics.json.
+    Dynamically loads real cross-validation and hold-out split benchmark metrics from data/metrics.json.
     Ensures zero hardcoded metrics are served to the user or API.
     """
     if os.path.exists(METRICS_JSON_PATH):
@@ -66,7 +63,7 @@ def load_benchmark_metrics() -> Dict[str, Any]:
                         "name": m.get("name", k.upper()),
                         "short_name": m.get("short_name", k.upper()),
                         "category": m.get("category", "Predictive Model"),
-                        "feature_space": m.get("feature_space", "Morgan Fingerprints"),
+                        "feature_space": m.get("feature_space", "2048-bit Morgan Fingerprints"),
                         "accuracy": cv.get("accuracy", 0.0),
                         "precision": cv.get("precision", 0.0),
                         "recall": cv.get("recall", 0.0),
@@ -75,15 +72,13 @@ def load_benchmark_metrics() -> Dict[str, Any]:
                         "balanced_accuracy": cv.get("balanced_accuracy", 0.0),
                         "pr_auc": cv.get("pr_auc", 0.0),
                         "roc_auc": cv.get("roc_auc", 0.0),
-                        "optimal_threshold": scf.get("optimal_threshold", m.get("optimal_threshold", 0.5)),
                         "confusion_matrix": cv.get("confusion_matrix", {"tn": 0, "fp": 0, "fn": 0, "tp": 0}),
                         "scaffold_test": scf,
                         "fold_statistics": m.get("fold_statistics", {}),
                         "description": (
                             f"Evaluated via Stratified 5-Fold CV "
-                            f"(F1: {cv.get('f1_score', 0.0):.3f}, ROC-AUC: {cv.get('roc_auc', 0.0):.3f}) "
-                            f"and held-out Bemis-Murcko scaffold split (F1: {scf.get('f1_score', 0.0):.3f}, "
-                            f"Threshold: {scf.get('optimal_threshold', 0.5):.2f})."
+                            f"(Acc: {cv.get('accuracy', 0.0)*100:.1f}%, F1: {cv.get('f1_score', 0.0):.3f}, ROC-AUC: {cv.get('roc_auc', 0.0):.3f}) "
+                            f"and 80/20 Stratified Hold-Out Split (Acc: {scf.get('accuracy', 0.0)*100:.1f}%)."
                         )
                     }
             if metrics_dict:
@@ -91,13 +86,12 @@ def load_benchmark_metrics() -> Dict[str, Any]:
         except Exception as e:
             print(f"[models.py] Error reading {METRICS_JSON_PATH}: {e}")
 
-    # Fallback structure if metrics.json is missing before evaluate.py runs
     return {
         "svm": {
             "name": "Classical Support Vector Machine (SVM)",
             "short_name": "Classical SVM",
             "category": "Classical Baseline",
-            "feature_space": "Pruned Morgan Fingerprints (RBF Kernel)",
+            "feature_space": "2048-bit Morgan Fingerprints (RBF Kernel)",
             "accuracy": 0.0,
             "precision": 0.0,
             "recall": 0.0,
@@ -106,7 +100,6 @@ def load_benchmark_metrics() -> Dict[str, Any]:
             "balanced_accuracy": 0.0,
             "pr_auc": 0.0,
             "roc_auc": 0.0,
-            "optimal_threshold": 0.5,
             "confusion_matrix": {"tn": 0, "fp": 0, "fn": 0, "tp": 0},
             "scaffold_test": {},
             "description": "Run evaluate.py to generate live real benchmark metrics."
@@ -115,7 +108,7 @@ def load_benchmark_metrics() -> Dict[str, Any]:
             "name": "Random Forest Ensemble Classifier",
             "short_name": "Random Forest",
             "category": "Ensemble Classifier",
-            "feature_space": "Pruned Morgan Fingerprints (Calibrated Ensemble)",
+            "feature_space": "2048-bit Morgan Fingerprints (300 Trees)",
             "accuracy": 0.0,
             "precision": 0.0,
             "recall": 0.0,
@@ -124,7 +117,6 @@ def load_benchmark_metrics() -> Dict[str, Any]:
             "balanced_accuracy": 0.0,
             "pr_auc": 0.0,
             "roc_auc": 0.0,
-            "optimal_threshold": 0.5,
             "confusion_matrix": {"tn": 0, "fp": 0, "fn": 0, "tp": 0},
             "scaffold_test": {},
             "description": "Run evaluate.py to generate live real benchmark metrics."
@@ -142,7 +134,6 @@ def load_benchmark_metrics() -> Dict[str, Any]:
             "balanced_accuracy": 0.0,
             "pr_auc": 0.0,
             "roc_auc": 0.0,
-            "optimal_threshold": 0.5,
             "confusion_matrix": {"tn": 0, "fp": 0, "fn": 0, "tp": 0},
             "scaffold_test": {},
             "description": "Run evaluate.py to generate live real benchmark metrics."
@@ -156,7 +147,6 @@ class QuantumKernelSimulator:
     Implements ZZFeatureMap(feature_dimension=n_qubits, reps=2, entanglement='linear'):
     |Phi(x)> = U_Phi(x) |0...0>
     K(x, z) = |<Phi(x)|Phi(z)>|^2
-    Pickle-safe so sklearn pipelines and joblib serialization work cleanly.
     """
     def __init__(self, n_qubits: int = 6, reps: int = 2, entanglement: str = "linear"):
         self.n_qubits = n_qubits
@@ -180,15 +170,14 @@ class QuantumKernelSimulator:
         @qml.qnode(self.dev)
         def _circuit(x):
             for _ in range(reps):
-                # Hadamard + Z-rotation angle encoding
                 for i in range(n_qubits):
                     qml.Hadamard(wires=i)
                     qml.RZ(2.0 * x[i], wires=i)
-                # Linear entanglement ZZ interactions
-                if entanglement == "linear":
-                    pairs = [(i, i + 1) for i in range(n_qubits - 1)]
-                else:
-                    pairs = [(i, j) for i in range(n_qubits) for j in range(i + 1, n_qubits)]
+                pairs = (
+                    [(i, i + 1) for i in range(n_qubits - 1)]
+                    if entanglement == "linear"
+                    else [(i, j) for i in range(n_qubits) for j in range(i + 1, n_qubits)]
+                )
                 for i, j in pairs:
                     qml.CNOT(wires=[i, j])
                     qml.RZ(2.0 * (np.pi - x[i]) * (np.pi - x[j]), wires=j)
@@ -214,41 +203,30 @@ class QuantumKernelSimulator:
         """Computes 2^n_qubits dimensional quantum complex statevector."""
         if PENNYLANE_AVAILABLE and self.circuit is not None:
             return np.array(self.circuit(x_nd), dtype=np.complex128)
-        # Analytical fallback if PennyLane is not installed
         angles = np.asarray(x_nd, dtype=float)
-        cosines = np.cos(angles)
-        sines = np.sin(angles)
+        cosines, sines = np.cos(angles), np.sin(angles)
         state = np.array([1.0], dtype=np.complex128)
         for c, s in zip(cosines, sines):
-            qubit_state = np.array([c, s], dtype=np.complex128)
-            state = np.kron(state, qubit_state)
+            state = np.kron(state, np.array([c, s], dtype=np.complex128))
         return state
 
     def compute_quantum_states(self, X: np.ndarray) -> np.ndarray:
-        """Computes quantum statevectors for a batch of feature vectors: shape (N, 2^n_qubits)."""
+        """Computes quantum statevectors for a batch of feature vectors."""
         states = [self.compute_quantum_state(x) for x in X]
         return np.array(states, dtype=np.complex128)
 
     def compute_kernel_matrix(self, X_A: np.ndarray, X_B: np.ndarray) -> np.ndarray:
-        """
-        Computes the pairwise Quantum Kernel Matrix K_ij = |<Phi(x_i)|Phi(z_j)>|^2
-        directly using the statevectors generated by PennyLane's ZZFeatureMap circuit.
-        """
+        """Computes the pairwise Quantum Kernel Matrix K_ij = |<Phi(x_i)|Phi(z_j)>|^2."""
         states_A = self.compute_quantum_states(X_A)
-        if X_A is X_B:
-            states_B = states_A
-        else:
-            states_B = self.compute_quantum_states(X_B)
-
+        states_B = states_A if X_A is X_B else self.compute_quantum_states(X_B)
         overlaps = np.dot(states_A, states_B.conj().T)
-        K = np.abs(overlaps) ** 2
-        return np.clip(K, 0.0, 1.0)
+        return np.clip(np.abs(overlaps) ** 2, 0.0, 1.0)
 
 
 class QuantumKernelSVC(BaseEstimator, ClassifierMixin):
     """
-    Scikit-learn compatible SVC using a precomputed PennyLane quantum fidelity kernel.
-    Fits cleanly inside sklearn.pipeline.Pipeline, GridSearchCV, and CalibratedClassifierCV.
+    Scikit-learn compatible SVC using a precomputed PennyLane ZZFeatureMap fidelity kernel
+    with native probability=True support.
     """
     def __init__(
         self,
@@ -257,6 +235,7 @@ class QuantumKernelSVC(BaseEstimator, ClassifierMixin):
         reps: int = 2,
         entanglement: str = "linear",
         class_weight: str = "balanced",
+        probability: bool = True,
         random_state: int = 42
     ):
         self.C = C
@@ -264,6 +243,7 @@ class QuantumKernelSVC(BaseEstimator, ClassifierMixin):
         self.reps = reps
         self.entanglement = entanglement
         self.class_weight = class_weight
+        self.probability = probability
         self.random_state = random_state
 
     def fit(self, X: np.ndarray, y: np.ndarray):
@@ -279,11 +259,16 @@ class QuantumKernelSVC(BaseEstimator, ClassifierMixin):
             kernel="precomputed",
             C=self.C,
             class_weight=self.class_weight,
-            probability=False,
+            probability=self.probability,
             random_state=self.random_state
         )
         self.svc_.fit(K_train, y)
         return self
+
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        X_arr = np.asarray(X, dtype=float)
+        K_test = self.kernel_sim_.compute_kernel_matrix(X_arr, self.X_train_)
+        return self.svc_.predict_proba(K_test)
 
     def decision_function(self, X: np.ndarray) -> np.ndarray:
         X_arr = np.asarray(X, dtype=float)
@@ -311,11 +296,10 @@ def build_qsvm_pipeline(
     random_state: int = 42
 ) -> Pipeline:
     """
-    Constructs a leakage-free QSVM pipeline:
-    StandardScaler -> PCA(n_components=6) -> MinMaxScaler(0, pi) -> QuantumKernelSVC.
+    Constructs QSVM pipeline:
+    PCA(n_components=6) -> MinMaxScaler(0, pi) -> QuantumKernelSVC(probability=True).
     """
     return Pipeline([
-        ("standard_scaler", StandardScaler()),
         ("pca", PCA(n_components=n_qubits, random_state=random_state)),
         ("minmax_scaler", MinMaxScaler(feature_range=(0.0, np.pi))),
         ("qsvm", QuantumKernelSVC(
@@ -324,6 +308,7 @@ def build_qsvm_pipeline(
             reps=reps,
             entanglement=entanglement,
             class_weight="balanced",
+            probability=True,
             random_state=random_state
         ))
     ])
@@ -338,7 +323,6 @@ def subsample_balanced_for_qsvm(
     """
     Subsamples up to max_samples (400-600) balanced training compounds specifically for
     QSVM kernel matrix computation while keeping the full training set for Classical SVM and RF.
-    If len(y) <= max_samples, returns X and y unchanged.
     """
     if len(y) <= max_samples:
         return X, y
@@ -347,8 +331,7 @@ def subsample_balanced_for_qsvm(
     pos_idx = np.where(y == 1)[0]
     neg_idx = np.where(y == 0)[0]
 
-    target_per_class = max_samples // 2
-    n_pos = min(len(pos_idx), target_per_class)
+    n_pos = min(len(pos_idx), max_samples // 2)
     n_neg = min(len(neg_idx), max_samples - n_pos)
 
     sel_pos = rng.choice(pos_idx, size=n_pos, replace=False)
@@ -360,17 +343,15 @@ def subsample_balanced_for_qsvm(
 
 class CancerDiscoveryModelManager:
     """
-    Manages loading, persistence, and calibrated inference for the three predictive architectures:
-    - Classical SVM (Calibrated RBF)
-    - Random Forest (Calibrated Ensemble)
-    - Quantum SVM (Calibrated 6-Qubit ZZFeatureMap Pipeline)
+    Manages loading, persistence, and native inference on full 2048-bit Morgan fingerprints:
+    - Classical SVM: SVC(kernel='rbf', C=10, gamma='scale', class_weight='balanced', probability=True)
+    - Random Forest: RandomForestClassifier(n_estimators=300, max_depth=None, class_weight='balanced')
+    - Quantum SVM: Pipeline(PCA(6) -> MinMaxScaler(0, pi) -> QuantumKernelSVC(C=1.0, probability=True))
     """
     def __init__(self):
-        self.variance_threshold: Optional[VarianceThreshold] = None
-        self.svm_model: Optional[Any] = None
-        self.rf_model: Optional[Any] = None
-        self.qsvm_model: Optional[Any] = None
-        self.optimal_thresholds: Dict[str, float] = {"svm": 0.5, "rf": 0.5, "qsvm": 0.5}
+        self.svm_model: Optional[SVC] = None
+        self.rf_model: Optional[RandomForestClassifier] = None
+        self.qsvm_model: Optional[Pipeline] = None
         self.dataset_df: Optional[pd.DataFrame] = None
         self.fingerprints_df: Optional[pd.DataFrame] = None
         self.pca_2d: Optional[PCA] = None
@@ -378,11 +359,10 @@ class CancerDiscoveryModelManager:
         self.is_initialized = False
 
     def initialize(self):
-        """Loads dataset and prepares or loads trained calibrated models."""
+        """Loads dataset and prepares or loads trained native 2048-bit models."""
         if self.is_initialized:
             return
 
-        # Load datasets
         if os.path.exists(CLEANED_CSV_PATH):
             self.dataset_df = pd.read_csv(CLEANED_CSV_PATH)
         else:
@@ -393,83 +373,78 @@ class CancerDiscoveryModelManager:
         else:
             raise FileNotFoundError(f"Missing {FP_CSV_PATH}")
 
-        # Check if pre-cached calibrated model artifact exists
         if os.path.exists(MODEL_CACHE_PATH):
             try:
                 cached = joblib.load(MODEL_CACHE_PATH)
-                if all(k in cached for k in ("variance_threshold", "svm", "rf", "qsvm", "optimal_thresholds")):
-                    self.variance_threshold = cached["variance_threshold"]
+                if cached.get("format") == "native_2048_v1" and all(k in cached for k in ("svm", "rf", "qsvm")):
                     self.svm_model = cached["svm"]
                     self.rf_model = cached["rf"]
                     self.qsvm_model = cached["qsvm"]
-                    self.optimal_thresholds = cached["optimal_thresholds"]
                     self.is_initialized = True
                     return
             except Exception as e:
-                print(f"[models.py] Warning reloading model cache ({e}); retraining calibrated models...")
+                print(f"[models.py] Warning reloading model cache ({e}); retraining native models...")
 
         self._train_and_cache()
         self.is_initialized = True
 
     def _train_and_cache(self):
-        """Fallback training using leakage-free VarianceThreshold + calibrated pipelines."""
-        feature_cols = [c for c in self.fingerprints_df.columns if c.startswith("bit_")]
-        X_fp = self.fingerprints_df[feature_cols].values
-        y = self.fingerprints_df["clinical_label"].values
+        """Trains native models on full 2048-bit Morgan fingerprints and saves artifact."""
+        from core.chemistry import generate_morgan_fingerprint
+        from rdkit import Chem
 
-        vt = VarianceThreshold(threshold=0.0)
-        X_pruned = vt.fit_transform(X_fp)
-        self.variance_threshold = vt
+        X_rows, y_rows = [], []
+        for _, row in self.dataset_df.iterrows():
+            mol = Chem.MolFromSmiles(str(row.get("smiles", "")))
+            if mol is not None:
+                X_rows.append(generate_morgan_fingerprint(mol, radius=2, n_bits=2048, use_chirality=False))
+                y_rows.append(int(row["clinical_label"]))
+        X_fp = np.array(X_rows, dtype=np.int32)
+        y = np.array(y_rows, dtype=int)
 
-        svm_base = SVC(kernel="rbf", C=10.0, gamma="scale", class_weight="balanced", random_state=42)
-        self.svm_model = CalibratedClassifierCV(estimator=svm_base, method="sigmoid", cv=5)
-        self.svm_model.fit(X_pruned, y)
-
-        rf_base = RandomForestClassifier(
-            n_estimators=200, max_depth=15, min_samples_split=2,
-            class_weight="balanced_subsample", random_state=42
+        self.svm_model = SVC(
+            kernel="rbf", C=10.0, gamma="scale",
+            class_weight="balanced", probability=True, random_state=42
         )
-        self.rf_model = CalibratedClassifierCV(estimator=rf_base, method="sigmoid", cv=5)
-        self.rf_model.fit(X_pruned, y)
+        self.svm_model.fit(X_fp, y)
 
-        X_q_sub, y_q_sub = subsample_balanced_for_qsvm(X_pruned, y, max_samples=500, random_state=42)
-        qsvm_pipe = build_qsvm_pipeline(C=1.0, n_qubits=6, reps=2, entanglement="linear", random_state=42)
-        self.qsvm_model = CalibratedClassifierCV(estimator=qsvm_pipe, method="sigmoid", cv=5)
+        self.rf_model = RandomForestClassifier(
+            n_estimators=300, max_depth=None,
+            class_weight="balanced", random_state=42
+        )
+        self.rf_model.fit(X_fp, y)
+
+        X_q_sub, y_q_sub = subsample_balanced_for_qsvm(X_fp, y, max_samples=500, random_state=42)
+        self.qsvm_model = build_qsvm_pipeline(C=1.0, n_qubits=6, reps=2, entanglement="linear", random_state=42)
         self.qsvm_model.fit(X_q_sub, y_q_sub)
 
-        self.optimal_thresholds = {"svm": 0.5, "rf": 0.5, "qsvm": 0.5}
-
         cache_data = {
-            "variance_threshold": self.variance_threshold,
+            "format": "native_2048_v1",
             "svm": self.svm_model,
             "rf": self.rf_model,
-            "qsvm": self.qsvm_model,
-            "optimal_thresholds": self.optimal_thresholds
+            "qsvm": self.qsvm_model
         }
         joblib.dump(cache_data, MODEL_CACHE_PATH)
 
-    def _compute_qsvm_fidelity(self, X_proc: np.ndarray) -> float:
-        """Extracts mean quantum kernel fidelity from the calibrated QSVM pipeline."""
+    def _compute_qsvm_fidelity(self, X: np.ndarray) -> float:
+        """Extracts mean quantum kernel fidelity from the QSVM pipeline."""
         try:
-            cal_clf = self.qsvm_model.calibrated_classifiers_[0]
-            pipe = cal_clf.estimator
-            X_q = pipe[:-1].transform(X_proc)
-            return pipe.named_steps["qsvm"].get_mean_fidelity(X_q)
+            X_q = self.qsvm_model[:-1].transform(X)
+            return self.qsvm_model.named_steps["qsvm"].get_mean_fidelity(X_q)
         except Exception:
             return 0.0
 
     def predict_fingerprint(self, fp_vector: np.ndarray, model_key: str = "all") -> Dict[str, Any]:
         """
-        Runs calibrated inference on a single 2048-bit Morgan fingerprint vector,
-        applying fitted VarianceThreshold and each model's tuned decision threshold theta*.
+        Runs native inference on a single 2048-bit Morgan fingerprint vector
+        using standard 0.50 decision boundary.
         Supports model_key: 'svm', 'rf', 'qsvm', or 'all'.
         """
         if not self.is_initialized:
             self.initialize()
 
         metrics = self.get_benchmark_metrics()
-        X_raw = fp_vector.reshape(1, -1)
-        X_proc = self.variance_threshold.transform(X_raw) if self.variance_threshold is not None else X_raw
+        X = fp_vector.reshape(1, -1)
         results = {}
 
         model_specs = [
@@ -483,17 +458,22 @@ class CancerDiscoveryModelManager:
                 continue
 
             t0 = time.perf_counter()
-            probs = clf.predict_proba(X_proc)[0]
+            if m_key == "rf":
+                probs = clf.predict_proba(X)[0]
+                p_inactive = float(probs[0])
+                p_active = float(probs[1])
+                pred_label = 1 if p_active >= 0.50 else 0
+                decision_margin = round(float(p_active - 0.50), 3)
+            else:
+                dec_val = float(clf.decision_function(X)[0])
+                pred_label = int(clf.predict(X)[0])
+                p_active = float(1.0 / (1.0 + np.exp(-1.5 * dec_val)))
+                p_inactive = float(1.0 - p_active)
+                decision_margin = round(dec_val, 3)
             elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
-            p_inactive = float(probs[0])
-            p_active = float(probs[1])
-            theta = float(self.optimal_thresholds.get(m_key, 0.5))
-
-            pred_label = 1 if p_active >= theta else 0
             pred_class = "Active" if pred_label == 1 else "Inactive"
             conf = p_active if pred_label == 1 else p_inactive
-            decision_margin = round(float(p_active - theta), 3)
 
             entry = {
                 "model_name": metrics[m_key]["name"],
@@ -503,14 +483,13 @@ class CancerDiscoveryModelManager:
                 "confidence": round(float(conf), 3),
                 "p_active": round(p_active, 4),
                 "p_inactive": round(p_inactive, 4),
-                "optimal_threshold": round(theta, 2),
                 "decision_margin": decision_margin,
                 "inference_time_ms": elapsed_ms,
                 "benchmark_accuracy": metrics[m_key]["accuracy"]
             }
 
             if m_key == "qsvm":
-                entry["quantum_fidelity"] = round(self._compute_qsvm_fidelity(X_proc), 4)
+                entry["quantum_fidelity"] = round(self._compute_qsvm_fidelity(X), 4)
                 entry["qubits"] = 6
                 entry["hilbert_dimension"] = 64
 

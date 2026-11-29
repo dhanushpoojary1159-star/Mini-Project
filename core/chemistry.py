@@ -399,9 +399,22 @@ def get_molecular_properties(mol: Chem.Mol) -> Dict[str, Any]:
     }
 
 
-def generate_morgan_fingerprint(mol: Chem.Mol, radius: int = 2, n_bits: int = 2048) -> np.ndarray:
-    """Generates a fixed-length Morgan fingerprint (ECFP4 equivalent) vector."""
-    fp = AllChem.GetMorganFingerprintAsBitVect(mol, radius=radius, nBits=n_bits)
+def generate_morgan_fingerprint(
+    mol: Chem.Mol,
+    radius: int = 2,
+    n_bits: int = 2048,
+    use_chirality: bool = False
+) -> np.ndarray:
+    """
+    Shared fixed-length Morgan circular fingerprint extractor (radius=2, nBits=2048, useChirality=False).
+    Used uniformly across training, evaluation, API, and single-molecule inference.
+    """
+    fp = AllChem.GetMorganFingerprintAsBitVect(
+        mol,
+        radius=radius,
+        nBits=n_bits,
+        useChirality=use_chirality
+    )
     arr = np.zeros((n_bits,), dtype=np.int32)
     AllChem.DataStructs.ConvertToNumpyArray(fp, arr)
     return arr
