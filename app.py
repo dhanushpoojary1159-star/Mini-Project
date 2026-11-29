@@ -447,27 +447,46 @@ with tab1:
         """, unsafe_allow_html=True)
 
         # Left Column: Structure + Verdict + Per-Model Table | Right Column: Side-by-Side Plotly Charts
-        col_left, col_right = st.columns([1.1, 1.9])
+        col_left, col_right = st.columns([1.25, 1.75])
 
         with col_left:
             # 2D RDKit Structure
-            img_bytes = generate_2d_structure_image_bytes(cur["mol_obj"], width=320, height=210)
+            img_bytes = generate_2d_structure_image_bytes(cur["mol_obj"], width=320, height=200)
             st.image(img_bytes, use_container_width=True)
 
-            # Per-Model Metrics Table
+            # Per-Model Metrics Table (Compact HTML table so all 5 columns fit without horizontal scroll)
             st.markdown("###### Per-Model Decision & Latency Breakdown")
-            table_rows = []
+            rows_html = ""
             for m_k in ["svm", "rf", "qsvm"]:
                 if m_k in cur["preds"]:
                     p_info = cur["preds"][m_k]
-                    table_rows.append({
-                        "Model": p_info["short_name"],
-                        "Predicted Class": p_info["prediction"],
-                        "Active Conf.": f"{p_info['p_active'] * 100:.1f}%",
-                        "Decision Margin": f"{p_info.get('decision_margin', 0.0):+.3f}",
-                        "Latency": f"{p_info.get('inference_time_ms', 0.0):.1f} ms"
-                    })
-            st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
+                    pred_cls = p_info["prediction"]
+                    cls_color = "#047857" if pred_cls == "Active" else "#B91C1C"
+                    cls_bg = "#ECFDF5" if pred_cls == "Active" else "#FEF2F2"
+                    rows_html += (
+                        f"<tr>"
+                        f"<td style='font-weight:600;color:#0F172A;'>{p_info['short_name']}</td>"
+                        f"<td><span style='color:{cls_color};background:{cls_bg};padding:2px 7px;border-radius:4px;font-weight:700;font-size:11.5px;'>{pred_cls}</span></td>"
+                        f"<td style='text-align:right;font-variant-numeric:tabular-nums;'>{p_info['p_active'] * 100:.1f}%</td>"
+                        f"<td style='text-align:right;font-variant-numeric:tabular-nums;'>{p_info.get('decision_margin', 0.0):+.3f}</td>"
+                        f"<td style='text-align:right;font-variant-numeric:tabular-nums;color:#475569;'>{p_info.get('inference_time_ms', 0.0):.1f} ms</td>"
+                        f"</tr>"
+                    )
+
+            table_html = (
+                "<table style='width:100%;border-collapse:collapse;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:6px;font-size:12px;'>"
+                "<thead><tr style='background:#F1F5F9;color:#334155;border-bottom:1px solid #CBD5E1;'>"
+                "<th style='text-align:left;padding:7px 8px;'>Model</th>"
+                "<th style='text-align:left;padding:7px 6px;'>Class</th>"
+                "<th style='text-align:right;padding:7px 6px;'>Active %</th>"
+                "<th style='text-align:right;padding:7px 6px;'>Margin</th>"
+                "<th style='text-align:right;padding:7px 8px;'>Latency</th>"
+                "</tr></thead>"
+                f"<tbody>{rows_html}</tbody>"
+                "</table>"
+                "<style>table tbody tr{border-bottom:1px solid #F1F5F9;} table tbody td{padding:7px 6px;} table tbody td:first-child{padding-left:8px;} table tbody td:last-child{padding-right:8px;}</style>"
+            )
+            st.markdown(table_html, unsafe_allow_html=True)
 
         with col_right:
             # Side-by-Side Plotly Charts: Confidence Comparison & Lipinski Radar
