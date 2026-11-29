@@ -4,107 +4,22 @@ Implements Stage 6 of the VTU Synopsis:
 - Structured storage of screening outputs, molecular properties, and model inferences.
 - Query intent parsing and tabular retrieval.
 - Evidence-grounded synthesis answering exploratory scientific queries.
-- Zero fake data / zero random numbers: seeded strictly from real held-out model predictions.
+- Session-scoped retrieval from live screening results; no background dataset records.
 """
 
-import os
-import json
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 import pandas as pd
-
-DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
-CLEANED_CSV_PATH = os.path.join(DATA_DIR, "cleaned_dataset.csv")
-METRICS_JSON_PATH = os.path.join(DATA_DIR, "metrics.json")
 
 
 class TableRAGEngine:
     """
     Table-RAG engine for cancer therapeutics screening.
     Retrieves tabular molecular records and synthesizes evidence-grounded scientific summaries.
-    Seeded strictly with real held-out predictions from cross-validation.
+    Stores and retrieves only records supplied by live screening workflows.
     """
     def __init__(self):
         self.history_records: List[Dict[str, Any]] = []
-        self._seed_default_dataset_records()
-
-    def _seed_default_dataset_records(self):
-        """
-        Seeds the table store with representative ChEMBL dataset entries
-        using REAL out-of-fold predictions from cross-validation.
-        Eliminates all random values or synthetic confidence numbers.
-        """
-        if not os.path.exists(CLEANED_CSV_PATH):
-            return
-
-        try:
-            df = pd.read_csv(CLEANED_CSV_PATH)
-
-            # Load genuine held-out predictions from metrics.json
-            oof_dict = {}
-            if os.path.exists(METRICS_JSON_PATH):
-                try:
-                    with open(METRICS_JSON_PATH, "r", encoding="utf-8") as f:
-                        m_data = json.load(f)
-                    for item in m_data.get("out_of_fold_predictions", []):
-                        oof_dict[item["chembl_id"]] = item
-                except Exception as e:
-                    print(f"[TableRAG] Warning: Could not parse {METRICS_JSON_PATH}: {e}")
-
-            # Pick representative active and inactive compounds from dataset
-            actives = df[df["clinical_label"] == 1].head(10)
-            inactives = df[df["clinical_label"] == 0].head(10)
-            sample_df = pd.concat([actives, inactives])
-
-            for _, row in sample_df.iterrows():
-                chembl_id = str(row["Compound ChEMBL ID"])
-                name = str(row["Name"]) if pd.notna(row["Name"]) else chembl_id
-
-                # Use real held-out predictions if available
-                if chembl_id in oof_dict:
-                    oof = oof_dict[chembl_id]
-                    s_pred = oof["svm_pred"]
-                    s_conf = oof["svm_conf"]
-                    r_pred = oof["rf_pred"]
-                    r_conf = oof["rf_conf"]
-                    q_pred = oof["qsvm_pred"]
-                    q_conf = oof["qsvm_conf"]
-                    consensus = oof["consensus"]
-                else:
-                    # Deterministic fallback without random values
-                    is_active = (row["clinical_label"] == 1)
-                    s_pred = "Active" if is_active else "Inactive"
-                    s_conf = 0.50
-                    r_pred = "Active" if is_active else "Inactive"
-                    r_conf = 0.50
-                    q_pred = "Active" if is_active else "Inactive"
-                    q_conf = 0.50
-                    consensus = "Active" if is_active else "Inactive"
-
-                record = {
-                    "compound_id": chembl_id,
-                    "compound_name": name,
-                    "smiles": str(row["smiles"]),
-                    "molecular_weight": round(float(row["Molecular Weight"]), 2),
-                    "alogp": round(float(row["AlogP"]), 2),
-                    "polar_surface_area": round(float(row["Polar Surface Area"]), 2),
-                    "hbd": int(row["HBD"]),
-                    "hba": int(row["HBA"]),
-                    "ro5_violations": int(row["#RO5 Violations"]),
-                    "is_druglike": int(row["#RO5 Violations"]) <= 1,
-                    "svm_pred": s_pred,
-                    "svm_conf": s_conf,
-                    "rf_pred": r_pred,
-                    "rf_conf": r_conf,
-                    "qsvm_pred": q_pred,
-                    "qsvm_conf": q_conf,
-                    "consensus": consensus,
-                    "timestamp": "2026-10-29 10:00:00",
-                    "source": "ChEMBL Held-Out Cross-Validation"
-                }
-                self.history_records.append(record)
-        except Exception as e:
-            print(f"[TableRAG] Warning: Could not seed Table-RAG records: {e}")
 
     def add_inference_record(
         self,
@@ -112,12 +27,23 @@ class TableRAGEngine:
         compound_name: str,
         props: Dict[str, Any],
         predictions: Dict[str, Any],
-        source: str = "User Screening"
+        source: str = "User Screening",
+        record_store: Optional[List[Dict[str, Any]]] = None
     ) -> Dict[str, Any]:
         """
         Stores an inference result with complete physicochemical properties
-        and multi-model predictions in the Table-RAG repository.
+        and multi-model predictions in the selected record store.
         """
+        target_records = self.history_records if record_store is None else record_store
+        existing_index = next(
+            (i for i, existing in enumerate(target_records) if existing.get("smiles") == smiles),
+            None
+        )
+        if existing_index is None:
+            compound_id = f"CAND-{len(target_records) + 1:04d}"
+        else:
+            compound_id = target_records[existing_index]["compound_id"]
+
         svm_res = predictions.get("svm", {})
         rf_res = predictions.get("rf", {})
         qsvm_res = predictions.get("qsvm", {})
@@ -131,8 +57,8 @@ class TableRAGEngine:
         consensus = "Active" if (active_votes >= 2 or (total_models == 1 and active_votes == 1)) else "Inactive"
 
         record = {
-            "compound_id": f"CAND-{len(self.history_records) + 1:04d}",
-            "compound_name": compound_name or f"Candidate-{len(self.history_records) + 1}",
+            "compound_id": compound_id,
+            "compound_name": compound_name or compound_id,
             "smiles": smiles,
             "molecular_weight": props.get("molecular_weight", 0.0),
             "alogp": props.get("alogp", 0.0),
@@ -151,27 +77,40 @@ class TableRAGEngine:
             "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "source": source
         }
-        self.history_records.append(record)
+        if existing_index is None:
+            target_records.append(record)
+        else:
+            target_records[existing_index] = record
         return record
 
-    def get_table_df(self) -> pd.DataFrame:
-        """Returns the full table repository as a pandas DataFrame."""
-        if not self.history_records:
+    def get_table_df(
+        self, records: Optional[List[Dict[str, Any]]] = None
+    ) -> pd.DataFrame:
+        """Returns screening records as a DataFrame, deduplicated by molecular structure."""
+        source_records = self.history_records if records is None else records
+        if not source_records:
             return pd.DataFrame()
-        return pd.DataFrame(self.history_records)
+        unique_records: Dict[str, Dict[str, Any]] = {}
+        for index, record in enumerate(source_records):
+            smiles = record.get("smiles")
+            identity = str(smiles) if smiles else str(record.get("compound_id", index))
+            unique_records[identity] = record
+        return pd.DataFrame(unique_records.values())
 
-    def query_rag(self, query: str) -> Dict[str, Any]:
+    def query_rag(
+        self, query: str, records: Optional[List[Dict[str, Any]]] = None
+    ) -> Dict[str, Any]:
         """
         Table-RAG Pipeline:
         1. Query parsing & intent classification
         2. Structured table retrieval
         3. Evidence-grounded synthesis
         """
-        df = self.get_table_df()
+        df = self.get_table_df(records)
         if df.empty:
             return {
                 "query": query,
-                "summary": "No screening records currently stored in the repository.",
+                "summary": "No compounds have been screened in this session.",
                 "retrieved_count": 0,
                 "retrieved_records": []
             }
@@ -181,10 +120,10 @@ class TableRAGEngine:
         # Filtering logic based on intent
         filtered_df = df.copy()
 
-        if "active" in q_lower or "promising" in q_lower or "hit" in q_lower:
-            filtered_df = filtered_df[filtered_df["consensus"] == "Active"]
-        elif "inactive" in q_lower or "negative" in q_lower:
+        if "inactive" in q_lower or "negative" in q_lower:
             filtered_df = filtered_df[filtered_df["consensus"] == "Inactive"]
+        elif "active" in q_lower or "promising" in q_lower or "hit" in q_lower:
+            filtered_df = filtered_df[filtered_df["consensus"] == "Active"]
 
         if "high confidence" in q_lower or "confident" in q_lower:
             filtered_df = filtered_df[(filtered_df["svm_conf"] >= 0.70) | (filtered_df["rf_conf"] >= 0.70)]
@@ -198,15 +137,26 @@ class TableRAGEngine:
         if "small molecule" in q_lower or "mw <" in q_lower or "molecular weight" in q_lower:
             filtered_df = filtered_df[filtered_df["molecular_weight"] <= 400.0]
 
-        # Specific compound name match
-        for name in df["compound_name"].dropna().unique():
-            if str(name).lower() in q_lower:
-                filtered_df = df[df["compound_name"].str.lower() == str(name).lower()]
+        # Specific compound name match; preserve any filters already applied.
+        compound_names = df["compound_name"].dropna().astype(str)
+        for name in compound_names.unique():
+            if name.lower() in q_lower:
+                filtered_df = filtered_df[
+                    filtered_df["compound_name"].astype(str).str.lower() == name.lower()
+                ]
                 break
 
-        # If no specific filter triggered, return top recent records
         if len(filtered_df) == 0:
-            filtered_df = df.head(10)
+            return {
+                "query": query,
+                "summary": (
+                    "### [Table-RAG] Discovery Summary\n"
+                    f"**Query Intent:** `{query}`\n"
+                    "- No current-session compounds match these criteria."
+                ),
+                "retrieved_count": 0,
+                "retrieved_records": []
+            }
 
         # Synthesize evidence-grounded summary
         total_retrieved = len(filtered_df)
@@ -219,7 +169,7 @@ class TableRAGEngine:
         summary_lines = [
             f"### [Table-RAG] Discovery Summary",
             f"**Query Intent:** `{query}`",
-            f"- **Retrieved Records:** {total_retrieved} candidate molecules matching criteria out of {len(df)} total repository records.",
+            f"- **Retrieved Records:** {total_retrieved} current-session candidate molecules match the criteria.",
             f"- **Bioactivity Breakdown:** **{active_count} Active** ({round(100*active_count/max(1,total_retrieved), 1)}%) | **{inactive_count} Inactive**.",
             f"- **Physicochemical Profile:** Mean MW = **{avg_mw} g/mol**, Mean AlogP = **{avg_logp}**, Lipinski Rule of 5 Compliance = **{druglike_pct}%**.",
             ""
@@ -237,15 +187,33 @@ class TableRAGEngine:
                 )
             summary_lines.append("")
 
-        # Model consensus vs quantum divergence observation
-        qsvm_diff = (filtered_df["svm_pred"] != filtered_df["qsvm_pred"]).sum()
-        summary_lines.append(
-            f"> [!NOTE]\n"
-            f"> **Quantum vs Classical Observation:** Across the retrieved cohort, QSVM and Classical SVM diverged on "
-            f"**{qsvm_diff} of {total_retrieved}** compounds. Real cross-validation benchmarks show that while classical classifiers "
-            f"face challenge on minority-class detection in imbalanced settings, the 4-qubit QSVM exhibits distinct decision boundaries "
-            f"derived from statevector fidelity in Hilbert space."
-        )
+        valid_predictions = {"Active", "Inactive"}
+        divergent = filtered_df[
+            filtered_df["svm_pred"].isin(valid_predictions)
+            & filtered_df["qsvm_pred"].isin(valid_predictions)
+            & (filtered_df["svm_pred"] != filtered_df["qsvm_pred"])
+        ]
+        if len(divergent) == 1 and total_retrieved == 1:
+            row = divergent.iloc[0]
+            summary_lines.append(
+                f"> **Model divergence for {row['compound_name']}:** Classical SVM (RBF) predicts "
+                f"**{row['svm_pred']}**, while QSVM predicts **{row['qsvm_pred']}**. Individual compounds "
+                "near a decision boundary in the high-dimensional Morgan fingerprint space can show kernel "
+                "variance between RBF and quantum feature maps. Treat this as model uncertainty for this "
+                "molecule, not as a contradictory measurement."
+            )
+        elif len(divergent):
+            summary_lines.append(
+                f"> **Model divergence:** Classical SVM (RBF) and QSVM differ for "
+                f"**{len(divergent)} of {total_retrieved}** retrieved compounds. Molecules near a decision "
+                "boundary in the high-dimensional Morgan fingerprint space can show kernel variance between "
+                "RBF and quantum feature maps."
+            )
+        else:
+            summary_lines.append(
+                "> Classical SVM (RBF) and QSVM predictions agree for the retrieved compounds where both "
+                "model predictions are available."
+            )
 
         summary_text = "\n".join(summary_lines)
 

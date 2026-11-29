@@ -124,6 +124,22 @@ st.markdown("""
         margin: 0;
         line-height: 1.4;
     }
+    .verdict-single-line {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        white-space: nowrap;
+    }
+    .verdict-rate {
+        font-size: 20px;
+        font-weight: 800;
+    }
+    @media (max-width: 900px) {
+        .verdict-single-line {
+            flex-wrap: wrap;
+            white-space: normal;
+        }
+    }
 
     /* Tabs Customization */
     .stTabs [data-baseweb="tab-list"] {
@@ -176,6 +192,8 @@ st.markdown("""
 # Initialize Session State
 if "session_screenings" not in st.session_state:
     st.session_state["session_screenings"] = []
+if "session_rag_records" not in st.session_state:
+    st.session_state["session_rag_records"] = []
 if "current_result" not in st.session_state:
     st.session_state["current_result"] = None
 
@@ -198,22 +216,6 @@ st.markdown("""
     </div>
 </div>
 """, unsafe_allow_html=True)
-
-
-# ----------------- Sidebar: 6-Stage Synopsis Methodology (No Dataset Tables) ----------------- #
-with st.sidebar:
-    st.markdown("### 🔬 6-Stage Methodology")
-    st.markdown("""
-    **VTU Synopsis Architectural Alignment:**
-    1. **Data Curation & Validation:** Canonical SMILES sanitation & cross-verification.
-    2. **Feature Representation:** 2048-bit Morgan circular fingerprints (ECFP4) & Lipinski/Veber oral descriptors.
-    3. **Classical ML Baselines:** Balanced RBF Support Vector Machine & Random Forest Ensemble.
-    4. **Quantum Machine Learning:** 4-Qubit Parameterized ZZ-Kernel in 16-D Hilbert space via PennyLane simulation.
-    5. **Comparative Bioactivity Inference:** Multi-model consensus, hyperplane margins, and execution latency.
-    6. **Explainable Table-RAG & Reporting:** In-session evidence-grounded queries and clinical PDF export.
-    """)
-    st.markdown("---")
-    st.caption("Training datasets (`data/*.csv`) are strictly encapsulated internally for model inference.")
 
 
 # =========================================================================
@@ -292,8 +294,19 @@ st.markdown('</div>', unsafe_allow_html=True)
 
 
 # ----------------- Execution Logic ----------------- #
+# Automatically clear previous compound's result when a different compound is selected or custom entry is modified
+_prev_res = st.session_state.get("current_result")
+if _prev_res is not None and not run_screening:
+    if (
+        selected_preset_key != _prev_res.get("preset_key")
+        or mol_name_input.strip() != _prev_res.get("name")
+        or smiles_input.strip() != _prev_res.get("raw_smiles")
+    ):
+        st.session_state["current_result"] = None
+
 if run_screening:
     if not mol_name_input.strip() or not smiles_input.strip():
+        st.session_state["current_result"] = None
         st.error("Both the Molecule Name and the SMILES string are required. Please provide both fields.")
     else:
         with st.spinner("Cross-verifying chemical name against molecular structure..."):
@@ -304,6 +317,7 @@ if run_screening:
 
         # STRICT CHECK: If molecule name does not match SMILES or is invalid, STOP!
         if not is_verified or mol_obj is None:
+            st.session_state["current_result"] = None
             st.error(f"❌ {verification_msg}")
             if "expected_canonical_smiles" in details:
                 with st.expander("View Verification Diagnostics"):
@@ -326,7 +340,8 @@ if run_screening:
                     compound_name=mol_name_input.strip(),
                     props=props,
                     predictions=preds,
-                    source="User Screening"
+                    source="User Screening",
+                    record_store=st.session_state["session_rag_records"]
                 )
 
                 is_active = (stored_rec["consensus"] == "Active")
@@ -338,7 +353,9 @@ if run_screening:
 
                 # Cache in session state
                 st.session_state["current_result"] = {
+                    "preset_key": selected_preset_key,
                     "name": mol_name_input.strip(),
+                    "raw_smiles": smiles_input.strip(),
                     "smiles": canonical_smiles,
                     "mol_obj": mol_obj,
                     "props": props,
@@ -352,21 +369,39 @@ if run_screening:
                     "verification_msg": verification_msg
                 }
 
-                # Add to session history table (unique per SMILES)
-                if not any(r["smiles"] == canonical_smiles for r in st.session_state["session_screenings"]):
-                    st.session_state["session_screenings"].append({
-                        "Compound ID": stored_rec["compound_id"],
-                        "Compound Name": mol_name_input.strip(),
-                        "Consensus Result": stored_rec["consensus"],
-                        "Confidence": f"{mean_conf}%",
-                        "Molecular Weight": f"{props['molecular_weight']} g/mol",
-                        "AlogP": props["alogp"],
-                        "TPSA": f"{props['polar_surface_area']} Å²",
-                        "Rotatable Bonds": props["rotatable_bonds"],
-                        "Lipinski Status": "Compliant" if props["is_druglike"] else f"{props['ro5_violations']} Violations",
-                        "Screening Timestamp": stored_rec["timestamp"],
-                        "smiles": canonical_smiles
-                    })
+                # Keep the visible session history unique by structure.
+                display_record = {
+                    "Compound ID": stored_rec["compound_id"],
+                    "Compound Name": mol_name_input.strip(),
+                    "Consensus Result": stored_rec["consensus"],
+                    "Confidence": f"{mean_conf}%",
+                    "Molecular Weight": f"{props['molecular_weight']} g/mol",
+                    "AlogP": props["alogp"],
+                    "TPSA": f"{props['polar_surface_area']} Å²",
+                    "Rotatable Bonds": props["rotatable_bonds"],
+                    "Lipinski Status": "Compliant" if props["is_druglike"] else f"{props['ro5_violations']} Violations",
+                    "Screening Timestamp": stored_rec["timestamp"],
+                    "smiles": canonical_smiles
+                }
+                screenings = st.session_state["session_screenings"]
+                existing_screening_index = next(
+                    (i for i, record in enumerate(screenings) if record["smiles"] == canonical_smiles),
+                    None
+                )
+                if existing_screening_index is None:
+                    screenings.append(display_record)
+                else:
+                    screenings[existing_screening_index] = display_record
+
+
+# ----------------- Sidebar: Lab Session Status ----------------- #
+with st.sidebar:
+    st.markdown("### 🧪 Lab Session Status")
+    st.markdown(
+        f"- **Loaded Models:** {'✅ Ready' if model_mgr.is_initialized else '⏳ Not loaded'}\n"
+        "- **Fingerprint Spec:** Morgan 2048-bit, r=2\n"
+        f"- **Compounds Screened in Session:** {len(st.session_state['session_screenings'])}"
+    )
 
 
 # =========================================================================
@@ -390,30 +425,31 @@ with tab1:
     else:
         st.success(f"✅ {cur['verification_msg']}")
 
+        if cur["is_active"]:
+            verdict_class = "verdict-active"
+            verdict_title_class = "verdict-title-active"
+            verdict = "ACTIVE"
+        else:
+            verdict_class = "verdict-inactive"
+            verdict_title_class = "verdict-title-inactive"
+            verdict = "INACTIVE"
+
+        st.markdown(f"""
+        <div class="{verdict_class}">
+            <div class="verdict-single-line">
+                <span class="{verdict_title_class}">OVERALL RESULT: {verdict} AGAINST CANCER</span>
+                <span class="verdict-desc">
+                    <b>{cur['name']}</b> is predicted to be <b>{verdict}</b> with a multi-model consensus confidence of
+                    <strong class="verdict-rate">{cur['mean_conf']}%</strong>.
+                </span>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
         # Left Column: Structure + Verdict + Per-Model Table | Right Column: Side-by-Side Plotly Charts
         col_left, col_right = st.columns([1.1, 1.9])
 
         with col_left:
-            # Verdict Banner
-            if cur["is_active"]:
-                st.markdown(f"""
-                <div class="verdict-active">
-                    <div class="verdict-title-active">OVERALL RESULT: ACTIVE AGAINST CANCER</div>
-                    <p class="verdict-desc">
-                        <b>{cur['name']}</b> is predicted to be <b>ACTIVE</b> with a multi-model consensus confidence of <b>{cur['mean_conf']}%</b>.
-                    </p>
-                </div>
-                """, unsafe_allow_html=True)
-            else:
-                st.markdown(f"""
-                <div class="verdict-inactive">
-                    <div class="verdict-title-inactive">OVERALL RESULT: INACTIVE AGAINST CANCER</div>
-                    <p class="verdict-desc">
-                        <b>{cur['name']}</b> is predicted to be <b>INACTIVE</b> with a multi-model consensus confidence of <b>{cur['mean_conf']}%</b>.
-                    </p>
-                </div>
-                """, unsafe_allow_html=True)
-
             # 2D RDKit Structure
             img_bytes = generate_2d_structure_image_bytes(cur["mol_obj"], width=320, height=210)
             st.image(img_bytes, use_container_width=True)
@@ -539,8 +575,16 @@ with tab2:
         m2.metric("AlogP (Lipophilicity)", f"{p['alogp']}")
         m3.metric("Polar Area (TPSA)", f"{p['polar_surface_area']} Å²")
         m4.metric("Rotatable Bonds", f"{p['rotatable_bonds']}")
-        m5.metric("HBD / HBA", f"{p['hbd']} / {p['hba']}")
-        m6.metric("Lipinski Ro5", "Compliant" if p["is_druglike"] else f"{p['ro5_violations']} Violations")
+        m5.metric(
+            "H-Bond Donors (HBD) | H-Bond Acceptors (HBA)",
+            f"{p['hbd']} HBD | {p['hba']} HBA"
+        )
+        oral_status = "Orally Compliant" if p["is_druglike"] else "Not Orally Compliant"
+        m6.metric(
+            "Lipinski Ro5",
+            f"{p['ro5_violations']}/4 Violations — {oral_status}"
+        )
+        st.caption("One Rule of Five violation is permitted for the app's oral-compliance classification; LogP > 5 counts as one.")
 
         st.markdown("---")
 
@@ -662,7 +706,10 @@ with tab3:
 
         if run_rag_query and rag_query_input.strip():
             with st.spinner("Executing Table-RAG retrieval & evidence synthesis..."):
-                rag_res = rag_engine.query_rag(rag_query_input.strip())
+                rag_res = rag_engine.query_rag(
+                    rag_query_input.strip(),
+                    records=st.session_state["session_rag_records"]
+                )
                 st.markdown(rag_res["summary"])
 
         st.markdown("---")
