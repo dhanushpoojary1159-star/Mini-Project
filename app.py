@@ -680,9 +680,9 @@ with tab2:
         # NISQ Hilbert Space Kernel Diagnostic Box
         with st.expander("🔬 Quantum Kernel Hilbert Space Formulation (PennyLane Statevector Diagnostics)"):
             st.markdown(f"""
-            - **Input Continuous Compression:** 2048-bit Morgan vector $\\to$ 4 continuous principal components via fitted PCA.
-            - **Statevector Dimension:** $2^4 = 16$-dimensional complex Hilbert state space ($|\\Phi(x)\\rangle \\in \\mathbb{{C}}^{{16}}$).
-            - **Quantum Circuit:** Parameterized $R_Z$ rotations and entangling $ZZ$ interactions simulated via PennyLane Default Qubit.
+            - **Input Continuous Compression:** Variance-pruned Morgan vector $\\to$ 6 continuous principal components via leakage-free `StandardScaler -> PCA(6) -> MinMaxScaler(0, π)`.
+            - **Statevector Dimension:** $2^6 = 64$-dimensional complex Hilbert state space ($|\\Phi(x)\\rangle \\in \\mathbb{{C}}^{{64}}$).
+            - **Quantum Circuit:** `ZZFeatureMap(feature_dimension=6, reps=2, entanglement='linear')` simulated via PennyLane Default Qubit.
             - **Fidelity Kernel Evaluation:** Pairwise overlaps $K(x, x') = |\\langle\\Phi(x)|\\Phi(x')\\rangle|^2$.
             """)
 

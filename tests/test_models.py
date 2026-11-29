@@ -94,8 +94,8 @@ class TestModelsModule(unittest.TestCase):
             # QSVM has quantum specific metadata
             if k == "qsvm":
                 self.assertIn("quantum_fidelity", res)
-                self.assertEqual(res["qubits"], 4)
-                self.assertEqual(res["hilbert_dimension"], 16)
+                self.assertEqual(res["qubits"], 6)
+                self.assertEqual(res["hilbert_dimension"], 64)
 
     def test_chemical_space_2d_pca(self):
         """Tests 2D PCA chemical space projection of dataset and query molecule."""
