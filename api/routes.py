@@ -1,6 +1,6 @@
 """
 Quantum Cancer Therapeutics Discovery - REST API Endpoints
-Provides High-performance RESTful endpoints for:
+Provides high-performance RESTful endpoints for:
 - SMILES validation, 2D structure rendering, and physicochemical calculation
 - Classical SVM, Random Forest, and QSVM inferences
 - Table-RAG exploratory scientific question answering
@@ -125,8 +125,9 @@ def predict_compound(req: PredictionRequest):
     radar_data = compute_normalized_lipinski_radar_data(props)
     structure_img_b64 = generate_2d_structure_base64(mol, width=320, height=280)
 
-    # 3. Model Inference (includes per-model decision_margin and inference_time_ms)
+    # 3. Model Inference & Applicability Domain Check
     predictions = model_manager.predict_fingerprint(fp, model_key=model_choice)
+    ad_status = model_manager.check_applicability_domain(fp, threshold=0.35)
 
     # 4. Consensus & Storage in Table-RAG
     stored_record = rag_engine.add_inference_record(
@@ -149,6 +150,8 @@ def predict_compound(req: PredictionRequest):
         "overall_cancer_activity_result": cancer_verdict,
         "properties": props,
         "predictions": predictions,
+        "in_domain": ad_status["in_domain"],
+        "max_similarity": ad_status["max_similarity"],
         "radar_data": radar_data,
         "fingerprint_summary": fp_summary,
         "consensus": stored_record["consensus"],
@@ -222,8 +225,8 @@ def get_model_benchmarks():
         "status": "success",
         "target_benchmarks": metrics,
         "feature_representation": "2048-bit Morgan Fingerprints (RDKit radius=2, zero metadata leakage)",
-        "quantum_feature_map": "4-qubit ZZ-entanglement AngleEmbedding into 16-D Hilbert Space via PennyLane",
-        "evaluation_methodology": "Stratified 5-Fold Cross Validation & Bemis-Murcko Scaffold Split"
+        "quantum_feature_map": "6-qubit ZZFeatureMap (reps=2, linear entanglement) into 64-D Hilbert Space via PennyLane",
+        "evaluation_methodology": "Stratified 5-Fold Cross Validation & 80/20 Stratified Hold-Out Split"
     }
 
 
@@ -294,6 +297,7 @@ def export_screening_pdf(req: PDFExportRequest):
     props = get_molecular_properties(mol)
     fp = generate_morgan_fingerprint(mol)
     preds = model_manager.predict_fingerprint(fp, model_key="all")
+    ad_status = model_manager.check_applicability_domain(fp, threshold=0.35)
 
     # Generate RAG summary for this molecule
     rag_res = rag_engine.query_rag(f"Summary for {req.compound_name} with smiles {canonical_smi}")
@@ -303,7 +307,9 @@ def export_screening_pdf(req: PDFExportRequest):
         compound_name=req.compound_name.strip(),
         properties=props,
         predictions=preds,
-        rag_summary=rag_res.get("summary")
+        rag_summary=rag_res.get("summary"),
+        in_domain=ad_status["in_domain"],
+        max_similarity=ad_status["max_similarity"]
     )
 
     safe_filename = sanitize_filename(req.compound_name, suffix="_report.pdf")
