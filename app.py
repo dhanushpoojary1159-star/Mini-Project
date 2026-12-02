@@ -177,6 +177,11 @@ st.markdown("""
         padding: 6px 16px !important;
     }
 
+    /* Hide Sidebar Completely for Single-Pane Workspace */
+    [data-testid="stSidebar"], [data-testid="collapsedControl"] {
+        display: none !important;
+    }
+
     /* Clean Input Fields */
     .stTextInput>div>div>input, .stSelectbox>div>div {
         background-color: #FFFFFF !important;
@@ -219,25 +224,49 @@ st.markdown("""
 # Compact Input Header (Top Bar: Preset Dropdown + SMILES + Model Selector)
 # =========================================================================
 PRESET_OPTIONS = {
-    "-- Custom Molecule Entry --": {
+    "Custom SMILES Entry": {
         "name": "",
         "smiles": ""
     },
-    "Bexarotene (Active Antineoplastic Drug)": {
+    "Bexarotene (Active Anticancer Drug)": {
         "name": "Bexarotene",
-        "smiles": "CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C"
+        "smiles": "Cc1cc2c(cc1C(=C)c1ccc(C(=O)O)cc1)C(C)(C)CCC2(C)C"
     },
-    "Diacerein (Active Anticancer / IL-1 Inhibitor)": {
-        "name": "Diacerein",
-        "smiles": "CC(=O)Oc1cccc2c1C(=O)c1c(OC(C)=O)cc(C(=O)O)cc1C2=O"
+    "Erlotinib (Active Anticancer Drug)": {
+        "name": "Erlotinib",
+        "smiles": "C#Cc1cccc(Nc2ncnc3cc(OCCOC)c(OCCOC)cc23)c1"
     },
-    "Aspirin (Inactive Analgesic Control)": {
+    "Gefitinib (Active Anticancer Drug)": {
+        "name": "Gefitinib",
+        "smiles": "COc1cc2ncnc(Nc3ccc(F)c(Cl)c3)c2cc1OCCCN1CCOCC1"
+    },
+    "Imatinib (Active Anticancer Drug)": {
+        "name": "Imatinib",
+        "smiles": "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1"
+    },
+    "Sorafenib (Active Anticancer Drug)": {
+        "name": "Sorafenib",
+        "smiles": "CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)cc2)ccn1"
+    },
+    "Aspirin (Inactive Control)": {
         "name": "Aspirin",
         "smiles": "CC(=O)Oc1ccccc1C(=O)O"
+    },
+    "Caffeine (Inactive Control)": {
+        "name": "Caffeine",
+        "smiles": "Cn1c(=O)c2c(ncn2C)n(C)c1=O"
     },
     "Paracetamol (Inactive Control)": {
         "name": "Paracetamol",
         "smiles": "CC(=O)Nc1ccc(O)cc1"
+    },
+    "Ibuprofen (Inactive Control)": {
+        "name": "Ibuprofen",
+        "smiles": "CC(C)Cc1ccc(C(C)C(=O)O)cc1"
+    },
+    "Metformin (Inactive Control)": {
+        "name": "Metformin",
+        "smiles": "CN(C)C(=N)NC(=N)N"
     }
 }
 
@@ -385,16 +414,6 @@ if run_screening:
                     screenings.append(display_record)
                 else:
                     screenings[existing_screening_index] = display_record
-
-
-# ----------------- Sidebar: Lab Session Status ----------------- #
-with st.sidebar:
-    st.markdown("### Lab Session Status")
-    st.markdown(
-        f"- **Loaded Models:** {'Ready' if model_mgr.is_initialized else 'Not loaded'}\n"
-        "- **Fingerprint Spec:** Morgan 2048-bit, r=2\n"
-        f"- **Compounds Screened in Session:** {len(st.session_state['session_screenings'])}"
-    )
 
 
 # =========================================================================
@@ -693,14 +712,14 @@ with tab3:
         st.markdown("---")
 
         # Table-RAG Question Answering Interface
-        st.markdown("##### Table-RAG: Inquire Over Screening Findings")
-        st.caption("Ask natural language queries to synthesize evidence across your evaluated candidate molecules.")
+        st.markdown("##### Candidate Evidence Synthesis (Table-RAG)")
+        st.caption("Query evaluated session compounds to generate structured comparative summaries.")
 
         col_q, col_qbtn = st.columns([3.5, 1])
         with col_q:
             rag_query_input = st.text_input(
-                "Search query:",
-                value="Show active compounds with drug-like properties",
+                "Analytical Query",
+                value="Rank active candidates by consensus confidence and Lipinski compliance",
                 placeholder="e.g. Compare SVM and QSVM predictions, or show small molecules"
             )
         with col_qbtn:
