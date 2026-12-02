@@ -117,7 +117,8 @@ def generate_cancer_discovery_pdf(
     rag_summary: Optional[str] = None,
     history_records: Optional[List[Dict[str, Any]]] = None,
     in_domain: bool = True,
-    max_similarity: Optional[float] = None
+    max_similarity: Optional[float] = None,
+    **kwargs
 ) -> bytes:
     """
     Builds a professional PDF report and returns its raw bytes.
@@ -235,11 +236,11 @@ def generate_cancer_discovery_pdf(
     elements.append(Spacer(1, 6))
 
     if not in_domain:
-        sim_note = f" (Max Tanimoto Similarity: {max_similarity:.4f} &lt; 0.35)" if max_similarity is not None else ""
+        sim_note = f" (Max Structural Similarity: {max_similarity:.4f} &lt; 0.35)" if max_similarity is not None else ""
         warn_p = Paragraph(
-            f"<font size='8.5' color='#92400E'><b>Out-of-Domain Scaffold Warning{sim_note}:</b> "
+            f"<font size='8.5' color='#92400E'><b>Out-of-Domain Scaffold Notice{sim_note}:</b> "
             "This compound has low structural similarity to the trained ChEMBL target space; "
-            "computational prediction has elevated false-negative risk and requires wet-lab validation.</font>",
+            "computational prediction carries elevated false-negative risk and experimental validation is recommended.</font>",
             styles['Normal']
         )
         warn_box = Table([[warn_p]], colWidths=[7.3 * inch])

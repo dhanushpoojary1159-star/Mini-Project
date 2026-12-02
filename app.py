@@ -7,6 +7,8 @@ VTU Mini Project — Department of Information Science & Engineering, Canara Eng
 import os
 import sys
 import re
+import inspect
+import importlib
 import tempfile
 import io
 import pandas as pd
@@ -758,19 +760,26 @@ with tab3:
         with col_exp1:
             if cur is not None:
                 safe_fname = re.sub(r'[^a-zA-Z0-9_\-]', '_', cur["name"]) or "screening"
-                pdf_bytes = generate_cancer_discovery_pdf(
-                    smiles=cur["smiles"],
-                    compound_name=cur["name"],
-                    properties=cur["props"],
-                    predictions=cur["preds"],
-                    rag_summary=(
+                import core.pdf_generator as _pdf_mod
+                if "in_domain" not in inspect.signature(_pdf_mod.generate_cancer_discovery_pdf).parameters:
+                    _pdf_mod = importlib.reload(_pdf_mod)
+                _pdf_fn = _pdf_mod.generate_cancer_discovery_pdf
+                _pdf_kwargs = {
+                    "smiles": cur["smiles"],
+                    "compound_name": cur["name"],
+                    "properties": cur["props"],
+                    "predictions": cur["preds"],
+                    "rag_summary": (
                         f"Screening candidate {cur['name']} evaluated via 2048-bit Morgan circular fingerprints. "
                         f"Consensus prediction classifies this molecule as {'ACTIVE' if cur['is_active'] else 'INACTIVE'} against cancer "
                         f"with {cur['mean_conf']}% confidence. Oral drug-likeness evaluation indicates MW {cur['props']['molecular_weight']} g/mol."
                     ),
-                    in_domain=cur.get("in_domain", True),
-                    max_similarity=cur.get("max_similarity", None)
-                )
+                }
+                _sig_params = inspect.signature(_pdf_fn).parameters
+                if "in_domain" in _sig_params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in _sig_params.values()):
+                    _pdf_kwargs["in_domain"] = cur.get("in_domain", True)
+                    _pdf_kwargs["max_similarity"] = cur.get("max_similarity", None)
+                pdf_bytes = _pdf_fn(**_pdf_kwargs)
                 st.download_button(
                     label="Export Official PDF Report (Active Molecule)",
                     data=pdf_bytes,

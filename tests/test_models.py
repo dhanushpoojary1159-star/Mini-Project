@@ -149,6 +149,31 @@ class TestModelsModule(unittest.TestCase):
         self.assertFalse(ad_ola["in_domain"])
         self.assertLess(ad_ola["max_similarity"], 0.35)
 
+    def test_pdf_generator_accepts_in_domain_and_kwargs(self):
+        """Tests generate_cancer_discovery_pdf accepts in_domain, max_similarity, and extra kwargs."""
+        from core.pdf_generator import generate_cancer_discovery_pdf
+        preds = {
+            "svm": {"short_name": "Classical SVM", "prediction": "Inactive", "p_active": 0.2, "decision_margin": -0.3, "inference_time_ms": 1.0},
+            "rf": {"short_name": "Random Forest", "prediction": "Inactive", "p_active": 0.3, "decision_margin": -0.2, "inference_time_ms": 2.0},
+            "qsvm": {"short_name": "QSVM", "prediction": "Inactive", "p_active": 0.25, "decision_margin": -0.25, "inference_time_ms": 3.0},
+        }
+        props = {
+            "molecular_weight": 434.46, "alogp": 2.35, "polar_surface_area": 82.08,
+            "rotatable_bonds": 6, "hbd": 1, "hba": 4, "ro5_violations": 0, "is_druglike": True
+        }
+        pdf_bytes = generate_cancer_discovery_pdf(
+            smiles="O=C(c1cc(Cc2n[nH]c(=O)c3ccccc23)ccc1F)N1CCN(C(=O)C2CC2)CC1",
+            compound_name="Olaparib",
+            properties=props,
+            predictions=preds,
+            in_domain=False,
+            max_similarity=0.3214,
+            extra_future_metadata="ignored_safely"
+        )
+        self.assertIsInstance(pdf_bytes, bytes)
+        self.assertGreater(len(pdf_bytes), 5000)
+        self.assertEqual(pdf_bytes[:4], b"%PDF")
+
 
 if __name__ == "__main__":
     unittest.main()
