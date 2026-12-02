@@ -115,7 +115,9 @@ def generate_cancer_discovery_pdf(
     properties: Dict[str, Any],
     predictions: Dict[str, Any],
     rag_summary: Optional[str] = None,
-    history_records: Optional[List[Dict[str, Any]]] = None
+    history_records: Optional[List[Dict[str, Any]]] = None,
+    in_domain: bool = True,
+    max_similarity: Optional[float] = None
 ) -> bytes:
     """
     Builds a professional PDF report and returns its raw bytes.
@@ -230,7 +232,27 @@ def generate_cancer_discovery_pdf(
         ('RIGHTPADDING', (0, 0), (-1, -1), 12),
     ]))
     elements.append(verdict_box)
-    elements.append(Spacer(1, 8))
+    elements.append(Spacer(1, 6))
+
+    if not in_domain:
+        sim_note = f" (Max Tanimoto Similarity: {max_similarity:.4f} &lt; 0.35)" if max_similarity is not None else ""
+        warn_p = Paragraph(
+            f"<font size='8.5' color='#92400E'><b>Out-of-Domain Scaffold Warning{sim_note}:</b> "
+            "This compound has low structural similarity to the trained ChEMBL target space; "
+            "computational prediction has elevated false-negative risk and requires wet-lab validation.</font>",
+            styles['Normal']
+        )
+        warn_box = Table([[warn_p]], colWidths=[7.3 * inch])
+        warn_box.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#FFFBEB')),
+            ('BOX', (0, 0), (-1, -1), 1.0, colors.HexColor('#F59E0B')),
+            ('TOPPADDING', (0, 0), (-1, -1), 6),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+            ('LEFTPADDING', (0, 0), (-1, -1), 10),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 10),
+        ]))
+        elements.append(warn_box)
+        elements.append(Spacer(1, 6))
 
     # 3. Compound Specification Section
     elements.append(Paragraph("1. Molecule Identification & 2D Chemical Structure", h2_style))

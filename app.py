@@ -355,6 +355,7 @@ if run_screening:
                 fp_summary = compute_fingerprint_activation_summary(mol_obj, fp)
                 radar_data = compute_normalized_lipinski_radar_data(props)
                 preds = model_mgr.predict_fingerprint(fp, model_key=model_choice)
+                ad_status = model_mgr.check_applicability_domain(fp, threshold=0.35)
                 canonical_smiles = details.get("canonical_smiles", smiles_input)
 
                 stored_rec = rag_engine.add_inference_record(
@@ -385,6 +386,8 @@ if run_screening:
                     "fp_summary": fp_summary,
                     "radar_data": radar_data,
                     "preds": preds,
+                    "in_domain": ad_status["in_domain"],
+                    "max_similarity": ad_status["max_similarity"],
                     "stored_rec": stored_rec,
                     "is_active": is_active,
                     "mean_conf": mean_conf,
@@ -457,6 +460,12 @@ with tab1:
             </div>
         </div>
         """, unsafe_allow_html=True)
+
+        if not cur.get("in_domain", True):
+            st.warning(
+                "Out-of-Domain Scaffold Warning: This compound has low structural similarity to the trained "
+                "ChEMBL target space; computational prediction has elevated false-negative risk and requires wet-lab validation."
+            )
 
         # Left Column: Structure + Verdict + Per-Model Table | Right Column: Side-by-Side Plotly Charts
         col_left, col_right = st.columns([1.25, 1.75])
@@ -752,7 +761,9 @@ with tab3:
                         f"Screening candidate {cur['name']} evaluated via 2048-bit Morgan circular fingerprints. "
                         f"Consensus prediction classifies this molecule as {'ACTIVE' if cur['is_active'] else 'INACTIVE'} against cancer "
                         f"with {cur['mean_conf']}% confidence. Oral drug-likeness evaluation indicates MW {cur['props']['molecular_weight']} g/mol."
-                    )
+                    ),
+                    in_domain=cur.get("in_domain", True),
+                    max_similarity=cur.get("max_similarity", None)
                 )
                 st.download_button(
                     label="Export Official PDF Report (Active Molecule)",

@@ -152,6 +152,8 @@ KNOWN_MOLECULES_REGISTRY: Dict[str, str] = {
     "palbociclib": "CC(=O)c1c(C)[nH]c2nc(Nc3ccc(N4CCNCC4)cn3)ncc12",
     "ibrance": "CC(=O)c1c(C)[nH]c2nc(Nc3ccc(N4CCNCC4)cn3)ncc12",
     "chembl180022": "CC(=O)c1c(C)[nH]c2nc(Nc3ccc(N4CCNCC4)cn3)ncc12",
+    "olaparib": "O=C(c1cc(Cc2n[nH]c(=O)c3ccccc23)ccc1F)N1CCN(C(=O)C2CC2)CC1",
+    "lynparza": "O=C(c1cc(Cc2n[nH]c(=O)c3ccccc23)ccc1F)N1CCN(C(=O)C2CC2)CC1",
 
     # Dataset Inactive Controls & Common Chemicals
     "chembl42035": "CC1(C)COC(c2ccc(C(=O)O)cc2)(C(C)(C)C)OC1",
@@ -625,6 +627,7 @@ def compute_applicability_domain_score(query_mol: Chem.Mol) -> Dict[str, Any]:
 
     return {
         "max_similarity": round(max_sim, 4),
+        "in_domain": bool(max_sim >= 0.35),
         "tier": tier,
         "tier_color": tier_color,
         "interpretation": desc,

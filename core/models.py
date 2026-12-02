@@ -356,6 +356,7 @@ class CancerDiscoveryModelManager:
         self.fingerprints_df: Optional[pd.DataFrame] = None
         self.pca_2d: Optional[PCA] = None
         self.cached_2d_points: Optional[List[Dict[str, Any]]] = None
+        self._train_fp_matrix: Optional[np.ndarray] = None
         self.is_initialized = False
 
     def initialize(self):
@@ -496,6 +497,31 @@ class CancerDiscoveryModelManager:
             results[m_key] = entry
 
         return results
+
+    def check_applicability_domain(self, fp_vector: np.ndarray, threshold: float = 0.35) -> Dict[str, Any]:
+        """
+        Computes maximum Tanimoto similarity between the queried 2048-bit Morgan fingerprint
+        and data/morgan_fingerprints_features.csv strictly internally (no dataset rows exposed).
+        Returns in_domain=True if max_similarity >= threshold (0.35), else False.
+        """
+        if not self.is_initialized:
+            self.initialize()
+
+        if self._train_fp_matrix is None:
+            feature_cols = [c for c in self.fingerprints_df.columns if c.startswith("bit_")]
+            self._train_fp_matrix = self.fingerprints_df[feature_cols].values.astype(bool)
+
+        fp_bool = fp_vector.reshape(-1).astype(bool)
+        inter = np.logical_and(self._train_fp_matrix, fp_bool).sum(axis=1)
+        union = np.logical_or(self._train_fp_matrix, fp_bool).sum(axis=1)
+        sims = inter / np.maximum(1, union)
+        max_sim = round(float(np.max(sims)), 4)
+
+        return {
+            "in_domain": bool(max_sim >= threshold),
+            "max_similarity": max_sim,
+            "threshold": threshold
+        }
 
     def get_benchmark_metrics(self) -> Dict[str, Any]:
         """Returns dynamic evaluation metrics loaded from data/metrics.json."""

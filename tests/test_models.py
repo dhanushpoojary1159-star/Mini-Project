@@ -134,6 +134,21 @@ class TestModelsModule(unittest.TestCase):
         self.assertEqual(conf_png[:8], b'\x89PNG\r\n\x1a\n')
         self.assertEqual(radar_png[:8], b'\x89PNG\r\n\x1a\n')
 
+    def test_applicability_domain_in_and_out_of_domain(self):
+        """Tests backend applicability domain check against morgan_fingerprints_features.csv."""
+        from rdkit import Chem
+        from core.chemistry import generate_morgan_fingerprint, SAMPLE_MOLECULES
+        mol_bex = Chem.MolFromSmiles(SAMPLE_MOLECULES["Bexarotene"]["smiles"])
+        ad_bex = model_manager.check_applicability_domain(generate_morgan_fingerprint(mol_bex))
+        self.assertTrue(ad_bex["in_domain"])
+        self.assertGreaterEqual(ad_bex["max_similarity"], 0.35)
+
+        # Olaparib (unseen PARP inhibitor outside 217-compound ChEMBL subset)
+        mol_ola = Chem.MolFromSmiles("O=C(c1cc(Cc2n[nH]c(=O)c3ccccc23)ccc1F)N1CCN(C(=O)C2CC2)CC1")
+        ad_ola = model_manager.check_applicability_domain(generate_morgan_fingerprint(mol_ola))
+        self.assertFalse(ad_ola["in_domain"])
+        self.assertLess(ad_ola["max_similarity"], 0.35)
+
 
 if __name__ == "__main__":
     unittest.main()
