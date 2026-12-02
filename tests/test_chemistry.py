@@ -56,6 +56,23 @@ class TestChemistryModule(unittest.TestCase):
         self.assertFalse(is_verified)
         self.assertIn("mismatch", msg.lower())
 
+    def test_parenthetical_synonym_and_custom_lab_label(self):
+        """Tests parenthetical brand names and custom/blank labels work seamlessly with valid SMILES."""
+        ola_smiles = "O=C(c1cc(Cc2n[nH]c(=O)c3ccccc23)ccc1F)N1CCN(C(=O)C2CC2)CC1"
+        ok1, _, mol1, _ = verify_molecule_and_smiles("Olaparib (Lynparza)", ola_smiles)
+        self.assertTrue(ok1)
+        self.assertIsNotNone(mol1)
+
+        ok2, _, mol2, details2 = verify_molecule_and_smiles("CEC-LAB-404", ola_smiles)
+        self.assertTrue(ok2)
+        self.assertIsNotNone(mol2)
+        self.assertTrue(details2.get("is_custom_label"))
+
+        ok3, _, mol3, details3 = verify_molecule_and_smiles("", ola_smiles)
+        self.assertTrue(ok3)
+        self.assertIsNotNone(mol3)
+        self.assertEqual(details3.get("input_name"), "Custom Candidate")
+
     def test_molecular_properties_lipinski(self):
         """Tests Lipinski property calculation accuracy on Bexarotene."""
         smiles = SAMPLE_MOLECULES["Bexarotene"]["smiles"]

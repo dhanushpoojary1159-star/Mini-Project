@@ -323,35 +323,39 @@ with col_btn:
 # ----------------- Execution Logic ----------------- #
 # Automatically clear previous compound's result when a different compound is selected or custom entry is modified
 _prev_res = st.session_state.get("current_result")
+effective_input_name = mol_name_input.strip() or "Custom Candidate"
 if _prev_res is not None and not run_screening:
     if (
         selected_preset_key != _prev_res.get("preset_key")
-        or mol_name_input.strip() != _prev_res.get("name")
+        or effective_input_name != _prev_res.get("name")
         or smiles_input.strip() != _prev_res.get("raw_smiles")
     ):
         st.session_state["current_result"] = None
 
 if run_screening:
-    if not mol_name_input.strip() or not smiles_input.strip():
+    if not smiles_input.strip():
         st.session_state["current_result"] = None
-        st.error("Both the Molecule Name and the SMILES string are required. Please provide both fields.")
+        st.error("A valid SMILES string is required to screen a compound.")
     else:
-        with st.spinner("Cross-verifying chemical name against molecular structure..."):
+        effective_mol_name = mol_name_input.strip() or "Custom Candidate"
+        with st.spinner("Validating molecular structure..."):
             is_verified, verification_msg, mol_obj, details = verify_molecule_and_smiles(
-                mol_name_input,
+                effective_mol_name,
                 smiles_input
             )
 
-        # STRICT CHECK: If molecule name does not match SMILES or is invalid, STOP!
+        # If SMILES is invalid or a recognized dictionary name conflicts with the SMILES
         if not is_verified or mol_obj is None:
             st.session_state["current_result"] = None
-            st.error(verification_msg)
             if "expected_canonical_smiles" in details:
+                st.warning(verification_msg)
                 with st.expander("View Verification Diagnostics"):
                     st.write(f"- **Entered Name:** `{details.get('input_name')}`")
                     st.write(f"- **Entered SMILES (Canonical):** `{details.get('input_canonical_smiles')}`")
                     st.write(f"- **Expected SMILES for '{details.get('input_name')}':** `{details.get('expected_canonical_smiles')}`")
                     st.write(f"- **Structural Similarity:** `{details.get('tanimoto_similarity')}` (Required: ≥ 0.95)")
+            else:
+                st.error(verification_msg)
         else:
             # SUCCESS: Compute properties and predictions strictly for this compound
             with st.spinner("Extracting 2048-bit Morgan circular fingerprints & evaluating model inference..."):
@@ -368,7 +372,7 @@ if run_screening:
 
                 stored_rec = rag_engine.add_inference_record(
                     smiles=canonical_smiles,
-                    compound_name=mol_name_input.strip(),
+                    compound_name=effective_mol_name,
                     props=props,
                     predictions=preds,
                     source="User Screening",
@@ -385,7 +389,7 @@ if run_screening:
                 # Cache in session state
                 st.session_state["current_result"] = {
                     "preset_key": selected_preset_key,
-                    "name": mol_name_input.strip(),
+                    "name": effective_mol_name,
                     "raw_smiles": smiles_input.strip(),
                     "smiles": canonical_smiles,
                     "mol_obj": mol_obj,

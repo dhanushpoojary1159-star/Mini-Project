@@ -240,25 +240,18 @@ def validate_smiles(smiles: str) -> Tuple[bool, str, Optional[Chem.Mol]]:
 
 def verify_molecule_and_smiles(name: str, smiles: str) -> Tuple[bool, str, Optional[Chem.Mol], Dict[str, Any]]:
     """
-    Strictly verifies that BOTH the molecule name and the SMILES string are chemically valid
-    AND that they correspond to each other.
-    
-    Returns:
-        (is_verified: bool, message: str, mol_obj: Optional[Chem.Mol], details: dict)
+    Validates SMILES primarily via RDKit Chem.MolFromSmiles.
+    - Strips parenthetical brand names (e.g. 'Olaparib (Lynparza)' -> 'olaparib') before dictionary lookup.
+    - If the name is blank, defaults to 'Custom Candidate'.
+    - If the name is not in the lookup dictionary, accepts it as a valid custom compound label.
+    - Only rejects if a recognized dictionary name explicitly conflicts with the entered SMILES structure.
     """
-    clean_name = str(name).strip()
-    clean_smiles = str(smiles).strip()
+    clean_name = str(name).strip() if name is not None else ""
+    if not clean_name or clean_name.lower() in ["none", "nan"]:
+        clean_name = "Custom Candidate"
+    clean_smiles = str(smiles).strip() if smiles is not None else ""
 
-    # 1. Check for missing name
-    if not clean_name or clean_name.lower() in ["", "none", "nan", "candidate", "molecule", "custom"]:
-        return (
-            False,
-            "A specific molecule name must be entered (e.g. Bexarotene, Gefitinib, Fluorouracil, Imatinib, etc.).",
-            None,
-            {}
-        )
-
-    # 2. Check SMILES validity via RDKit
+    # 1. Primary chemical validity gate: Chem.MolFromSmiles via validate_smiles
     valid_smi, canonical_smi, mol = validate_smiles(clean_smiles)
     if not valid_smi or mol is None:
         return (
@@ -268,9 +261,8 @@ def verify_molecule_and_smiles(name: str, smiles: str) -> Tuple[bool, str, Optio
             {}
         )
 
-    # 3. Look up expected SMILES for the entered molecule name
+    # 2. Strip parenthetical brand names before checking known-compound dictionary
     norm_name = clean_name.lower()
-    # Strip common parenthetical descriptions e.g. "Bexarotene (CHEMBL1023)" -> "bexarotene"
     base_name = norm_name.split("(")[0].strip()
 
     expected_smiles = None
@@ -282,46 +274,46 @@ def verify_molecule_and_smiles(name: str, smiles: str) -> Tuple[bool, str, Optio
     elif base_name in KNOWN_MOLECULES_REGISTRY:
         expected_smiles = KNOWN_MOLECULES_REGISTRY[base_name]
         matched_source = "Local Chemical Knowledge Base"
-    else:
-        # Check partial match in registry
-        for reg_k, reg_smi in KNOWN_MOLECULES_REGISTRY.items():
-            if norm_name == reg_k or base_name == reg_k or reg_k in norm_name:
-                expected_smiles = reg_smi
-                matched_source = "Local Chemical Knowledge Base (Alias Match)"
-                break
 
-    # If still not found locally, query PubChem
-    if not expected_smiles:
+    # If not found locally, optionally check PubChem (non-blocking if absent or offline)
+    if not expected_smiles and base_name not in ["custom candidate", "custom", "candidate", "molecule"]:
         pubchem_smi = query_pubchem_smiles(base_name)
         if pubchem_smi:
             expected_smiles = pubchem_smi
             matched_source = "PubChem Chemical Database"
 
-    # If name could not be resolved anywhere
+    # 3. If name is not in any lookup dictionary, treat as a valid custom compound label
     if not expected_smiles:
         return (
-            False,
-            f"Unrecognized molecule name '{clean_name}'. Both the molecule name and SMILES string must be valid recognized chemical entities.",
-            None,
-            {}
+            True,
+            f"Validated SMILES structure for custom compound '{clean_name}'.",
+            mol,
+            {
+                "input_name": clean_name,
+                "canonical_smiles": canonical_smi,
+                "matched_source": "Custom Compound Label",
+                "is_custom_label": True
+            }
         )
 
-    # 4. Compare input structure to expected structure
+    # 4. If name IS recognized in dictionary, check for explicit structural conflict
     expected_mol = Chem.MolFromSmiles(expected_smiles)
     if expected_mol is None:
         return (
-            False,
-            f"Unable to parse reference structure for '{clean_name}'.",
-            None,
-            {}
+            True,
+            f"Validated SMILES structure for '{clean_name}'.",
+            mol,
+            {
+                "input_name": clean_name,
+                "canonical_smiles": canonical_smi,
+                "matched_source": "Custom Compound Label",
+                "is_custom_label": True
+            }
         )
 
     expected_canonical = Chem.MolToSmiles(expected_mol)
-
-    # Topological equivalence check
     is_exact_match = (canonical_smi == expected_canonical)
 
-    # Fingerprint Tanimoto similarity (to handle tautomers, salts, or minor stereochemical notation variants)
     fp_input = AllChem.GetMorganFingerprintAsBitVect(mol, radius=2, nBits=2048)
     fp_expected = AllChem.GetMorganFingerprintAsBitVect(expected_mol, radius=2, nBits=2048)
     tanimoto_sim = float(DataStructs.TanimotoSimilarity(fp_input, fp_expected))
@@ -331,7 +323,7 @@ def verify_molecule_and_smiles(name: str, smiles: str) -> Tuple[bool, str, Optio
     if not is_structure_matched:
         return (
             False,
-            f"Molecule Name and SMILES mismatch: The entered molecule name '{clean_name}' does not correspond to the provided chemical SMILES structure. Both the molecule name and SMILES string must correctly match each other.",
+            f"Molecule Name and SMILES mismatch: Recognized name '{clean_name}' does not match the provided SMILES structure.",
             None,
             {
                 "input_name": clean_name,
@@ -342,10 +334,9 @@ def verify_molecule_and_smiles(name: str, smiles: str) -> Tuple[bool, str, Optio
             }
         )
 
-    # Both are confirmed valid and correctly matched!
     return (
         True,
-        f"Verified: Molecule name '{clean_name}' correctly corresponds to the provided chemical structure.",
+        f"Verified: Molecule name '{clean_name}' corresponds to the provided chemical structure.",
         mol,
         {
             "input_name": clean_name,
