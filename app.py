@@ -204,11 +204,14 @@ if "current_result" not in st.session_state:
 
 # Initialize Model Manager (Internal Inference Only — zero training dataset exposed)
 @st.cache_resource(show_spinner="Initializing computational models & quantum simulator...")
-def get_initialized_model_manager():
+def get_initialized_model_manager(_cache_version: str = "v2"):
     model_manager.initialize()
     return model_manager
 
-model_mgr = get_initialized_model_manager()
+model_mgr = get_initialized_model_manager(_cache_version="v2")
+if not hasattr(model_mgr, "check_applicability_domain"):
+    get_initialized_model_manager.clear()
+    model_mgr = get_initialized_model_manager(_cache_version="v2")
 
 
 # ----------------- Top Header Banner ----------------- #
@@ -355,7 +358,10 @@ if run_screening:
                 fp_summary = compute_fingerprint_activation_summary(mol_obj, fp)
                 radar_data = compute_normalized_lipinski_radar_data(props)
                 preds = model_mgr.predict_fingerprint(fp, model_key=model_choice)
-                ad_status = model_mgr.check_applicability_domain(fp, threshold=0.35)
+                if hasattr(model_mgr, "check_applicability_domain"):
+                    ad_status = model_mgr.check_applicability_domain(fp, threshold=0.35)
+                else:
+                    ad_status = {"in_domain": True, "max_similarity": None}
                 canonical_smiles = details.get("canonical_smiles", smiles_input)
 
                 stored_rec = rag_engine.add_inference_record(

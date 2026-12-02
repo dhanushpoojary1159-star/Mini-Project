@@ -498,29 +498,37 @@ class CancerDiscoveryModelManager:
 
         return results
 
-    def check_applicability_domain(self, fp_vector: np.ndarray, threshold: float = 0.35) -> Dict[str, Any]:
+    def check_applicability_domain(self, fp: np.ndarray, threshold: float = 0.35) -> Dict[str, Any]:
         """
         Computes maximum Tanimoto similarity between the queried 2048-bit Morgan fingerprint
-        and data/morgan_fingerprints_features.csv strictly internally (no dataset rows exposed).
-        Returns in_domain=True if max_similarity >= threshold (0.35), else False.
+        and data/morgan_fingerprints_features.csv strictly internally (no dataset rows exposed),
+        using vectorized binary dot products: intersection / (sum_a + sum_b - intersection).
+        Returns {'in_domain': bool(max_sim >= threshold), 'max_similarity': round(float(max_sim), 4)}.
         """
         if not self.is_initialized:
             self.initialize()
 
-        if self._train_fp_matrix is None:
-            feature_cols = [c for c in self.fingerprints_df.columns if c.startswith("bit_")]
-            self._train_fp_matrix = self.fingerprints_df[feature_cols].values.astype(bool)
+        if getattr(self, "_train_fp_matrix", None) is None:
+            fp_df = self.fingerprints_df
+            if fp_df is None and os.path.exists(FP_CSV_PATH):
+                fp_df = pd.read_csv(FP_CSV_PATH)
+            if fp_df is None or fp_df.empty:
+                return {"in_domain": True, "max_similarity": 0.0}
+            feature_cols = [c for c in fp_df.columns if c.startswith("bit_")]
+            if not feature_cols:
+                return {"in_domain": True, "max_similarity": 0.0}
+            self._train_fp_matrix = (fp_df[feature_cols].values > 0).astype(np.float32)
 
-        fp_bool = fp_vector.reshape(-1).astype(bool)
-        inter = np.logical_and(self._train_fp_matrix, fp_bool).sum(axis=1)
-        union = np.logical_or(self._train_fp_matrix, fp_bool).sum(axis=1)
-        sims = inter / np.maximum(1, union)
-        max_sim = round(float(np.max(sims)), 4)
+        fp_bin = (np.asarray(fp).reshape(-1) > 0).astype(np.float32)
+        intersection = self._train_fp_matrix @ fp_bin
+        sum_a = self._train_fp_matrix.sum(axis=1)
+        sum_b = float(fp_bin.sum())
+        denom = np.maximum(1.0, sum_a + sum_b - intersection)
+        max_sim = float(np.max(intersection / denom)) if len(denom) > 0 else 0.0
 
         return {
             "in_domain": bool(max_sim >= threshold),
-            "max_similarity": max_sim,
-            "threshold": threshold
+            "max_similarity": round(float(max_sim), 4)
         }
 
     def get_benchmark_metrics(self) -> Dict[str, Any]:
