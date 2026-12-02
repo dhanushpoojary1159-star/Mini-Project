@@ -211,9 +211,6 @@ st.markdown("""
 <div class="app-header">
     <h1 class="app-title">Quantum Enhanced Machine Learning for Cancer Therapeutics Discovery</h1>
     <p class="app-subtitle">Per-Molecule Computational Screening & Bioactivity Classification Workstation</p>
-    <div class="app-institution">
-        <b>Visvesvaraya Technological University (VTU) Mini Project</b> &bull; Department of Information Science & Engineering, Canara Engineering College
-    </div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -244,11 +241,9 @@ PRESET_OPTIONS = {
     }
 }
 
-st.markdown('<div class="input-card">', unsafe_allow_html=True)
-
 # Preset Molecule Dropdown
 selected_preset_key = st.selectbox(
-    "Select Preset Example Molecule (2 Active Anticancer Drugs, 2 Inactive Controls) or Enter Custom:",
+    "Reference Compound Preset:",
     options=list(PRESET_OPTIONS.keys()),
     index=1  # Default to Bexarotene
 )
@@ -288,9 +283,7 @@ with col_model:
 
 col_btn, _ = st.columns([1.2, 3.8])
 with col_btn:
-    run_screening = st.button("🔬 Screen Compound for Cancer Activity", type="primary", use_container_width=True)
-
-st.markdown('</div>', unsafe_allow_html=True)
+    run_screening = st.button("Screen Compound for Cancer Activity", type="primary", use_container_width=True)
 
 
 # ----------------- Execution Logic ----------------- #
@@ -318,7 +311,7 @@ if run_screening:
         # STRICT CHECK: If molecule name does not match SMILES or is invalid, STOP!
         if not is_verified or mol_obj is None:
             st.session_state["current_result"] = None
-            st.error(f"❌ {verification_msg}")
+            st.error(verification_msg)
             if "expected_canonical_smiles" in details:
                 with st.expander("View Verification Diagnostics"):
                     st.write(f"- **Entered Name:** `{details.get('input_name')}`")
@@ -396,9 +389,9 @@ if run_screening:
 
 # ----------------- Sidebar: Lab Session Status ----------------- #
 with st.sidebar:
-    st.markdown("### 🧪 Lab Session Status")
+    st.markdown("### Lab Session Status")
     st.markdown(
-        f"- **Loaded Models:** {'✅ Ready' if model_mgr.is_initialized else '⏳ Not loaded'}\n"
+        f"- **Loaded Models:** {'Ready' if model_mgr.is_initialized else 'Not loaded'}\n"
         "- **Fingerprint Spec:** Morgan 2048-bit, r=2\n"
         f"- **Compounds Screened in Session:** {len(st.session_state['session_screenings'])}"
     )
@@ -408,9 +401,9 @@ with st.sidebar:
 # Tabbed Post-Prediction Layout (3 Clean Tabs, No Vertical Chart Clutter)
 # =========================================================================
 tab1, tab2, tab3 = st.tabs([
-    "📊 Verdict & Drug-Likeness",
-    "🧬 Molecular & Kernel Diagnostics",
-    "📁 Session Log, Table-RAG & Export"
+    "Verdict & Drug-Likeness",
+    "Molecular & Kernel Diagnostics",
+    "Session Log, Table-RAG & Export"
 ])
 
 
@@ -421,9 +414,9 @@ cur = st.session_state.get("current_result")
 # -------------------------------------------------------------------------
 with tab1:
     if cur is None:
-        st.info("👋 Select an example compound from the dropdown above or enter a custom SMILES string, then click **Screen Compound for Cancer Activity** to view clinical bioactivity predictions.")
+        st.info("Select an example compound from the dropdown above or enter a custom SMILES string, then click **Screen Compound for Cancer Activity** to view bioactivity predictions.")
     else:
-        st.success(f"✅ {cur['verification_msg']}")
+        st.success(cur['verification_msg'])
 
         if cur["is_active"]:
             verdict_class = "verdict-active"
@@ -677,15 +670,6 @@ with tab2:
             )
             st.plotly_chart(fig_rings, use_container_width=True)
 
-        # NISQ Hilbert Space Kernel Diagnostic Box
-        with st.expander("🔬 Quantum Kernel Hilbert Space Formulation (PennyLane Statevector Diagnostics)"):
-            st.markdown(f"""
-            - **Input Continuous Compression:** Variance-pruned Morgan vector $\\to$ 6 continuous principal components via leakage-free `StandardScaler -> PCA(6) -> MinMaxScaler(0, π)`.
-            - **Statevector Dimension:** $2^6 = 64$-dimensional complex Hilbert state space ($|\\Phi(x)\\rangle \\in \\mathbb{{C}}^{{64}}$).
-            - **Quantum Circuit:** `ZZFeatureMap(feature_dimension=6, reps=2, entanglement='linear')` simulated via PennyLane Default Qubit.
-            - **Fidelity Kernel Evaluation:** Pairwise overlaps $K(x, x') = |\\langle\\Phi(x)|\\Phi(x')\\rangle|^2$.
-            """)
-
 
 # -------------------------------------------------------------------------
 # TAB 3: Session Log, Table-RAG & Export
@@ -709,7 +693,7 @@ with tab3:
         st.markdown("---")
 
         # Table-RAG Question Answering Interface
-        st.markdown("##### 💬 Table-RAG: Inquire Over Screening Findings")
+        st.markdown("##### Table-RAG: Inquire Over Screening Findings")
         st.caption("Ask natural language queries to synthesize evidence across your evaluated candidate molecules.")
 
         col_q, col_qbtn = st.columns([3.5, 1])
@@ -734,7 +718,7 @@ with tab3:
         st.markdown("---")
 
         # Export Buttons
-        st.markdown("##### 📥 Export Reports & Screening Data")
+        st.markdown("##### Export Reports & Screening Data")
         col_exp1, col_exp2 = st.columns(2)
 
         with col_exp1:
@@ -752,32 +736,21 @@ with tab3:
                     )
                 )
                 st.download_button(
-                    label="📄 Export Official PDF Report (Active Molecule)",
+                    label="Export Official PDF Report (Active Molecule)",
                     data=pdf_bytes,
                     file_name=f"{safe_fname[:40]}_Cancer_Report.pdf",
                     mime="application/pdf",
                     use_container_width=True
                 )
             else:
-                st.button("📄 Export PDF Report (Active Molecule)", disabled=True, use_container_width=True)
+                st.button("Export PDF Report (Active Molecule)", disabled=True, use_container_width=True)
 
         with col_exp2:
             session_csv = pd.DataFrame(session_records).to_csv(index=False).encode('utf-8')
             st.download_button(
-                label="📊 Export Session Screening CSV",
+                label="Export Session Screening CSV",
                 data=session_csv,
                 file_name="session_cancer_screening_log.csv",
                 mime="text/csv",
                 use_container_width=True
             )
-
-
-# ----------------- Footer ----------------- #
-st.markdown("---")
-st.markdown(
-    "<div style='text-align: center; color: #64748B; font-size: 11.5px;'>"
-    "Quantum Enhanced Machine Learning for Accelerated Cancer Therapeutics Discovery &bull; "
-    "Canara Engineering College &bull; Visvesvaraya Technological University (VTU)"
-    "</div>",
-    unsafe_allow_html=True
-)

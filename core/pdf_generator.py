@@ -100,7 +100,7 @@ def generate_static_radar_chart_png(properties: Dict[str, Any], compound_name: s
     ax.set_ylim(0, max_val)
     ax.tick_params(labelsize=6, colors='#64748B')
     ax.set_title('Oral Drug-Likeness Profile (Lipinski & Veber)', fontsize=8.0, fontweight='bold', color='#0F172A', pad=8)
-    ax.legend(loc='upper right', bbox_to_anchor=(1.35, 1.1), fontsize=6, framealpha=0.9)
+    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.12), ncol=2, fontsize=6, framealpha=0.9)
 
     plt.tight_layout()
     buf = io.BytesIO()

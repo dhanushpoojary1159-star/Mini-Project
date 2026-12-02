@@ -150,7 +150,7 @@ class TableRAGEngine:
             return {
                 "query": query,
                 "summary": (
-                    "### [Table-RAG] Discovery Summary\n"
+                    "### Table-RAG Discovery Summary\n"
                     f"**Query Intent:** `{query}`\n"
                     "- No current-session compounds match these criteria."
                 ),
@@ -167,7 +167,7 @@ class TableRAGEngine:
         druglike_pct = round(100.0 * float(filtered_df["is_druglike"].mean()), 1) if total_retrieved > 0 else 0.0
 
         summary_lines = [
-            f"### [Table-RAG] Discovery Summary",
+            f"### Table-RAG Discovery Summary",
             f"**Query Intent:** `{query}`",
             f"- **Retrieved Records:** {total_retrieved} current-session candidate molecules match the criteria.",
             f"- **Bioactivity Breakdown:** **{active_count} Active** ({round(100*active_count/max(1,total_retrieved), 1)}%) | **{inactive_count} Inactive**.",
