@@ -16,6 +16,10 @@ import warnings
 from typing import Dict, Any, Tuple, Optional, List
 import numpy as np
 import pandas as pd
+try:
+    import requests
+except ImportError:
+    requests = None
 
 # Configure writable cache directory for Matplotlib before any imports
 os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "matplotlib_qml")
@@ -623,4 +627,132 @@ def compute_applicability_domain_score(query_mol: Chem.Mol) -> Dict[str, Any]:
         "tier_color": tier_color,
         "interpretation": desc,
         "nearest_compound": top_hit
+    }
+
+
+def _format_clinical_phase(max_phase: Any) -> str:
+    """Formats ChEMBL max_phase into a human-readable clinical stage."""
+    if max_phase is None or str(max_phase).strip() == "":
+        return "Preclinical / Unindexed"
+    try:
+        phase_val = float(max_phase)
+        if phase_val >= 4.0:
+            return "Phase 4 (Approved Drug)"
+        if phase_val >= 3.0:
+            return "Phase 3 Clinical Trial"
+        if phase_val >= 2.0:
+            return "Phase 2 Clinical Trial"
+        if phase_val >= 1.0:
+            return "Phase 1 Clinical Trial"
+        return "Preclinical (Phase 0)"
+    except (TypeError, ValueError):
+        return "Preclinical / Unindexed"
+
+
+def fetch_external_compound_intel(smiles: str) -> Dict[str, Any]:
+    """
+    Fault-tolerant live chemical intelligence lookup using official PubChem PUG-REST
+    and ChEMBL REST APIs (timeout=4s, graceful offline fallback).
+    Strictly informational: never used as ML model input features.
+    """
+    fallback = {
+        "found": False,
+        "official_name": None,
+        "iupac_name": None,
+        "molecular_formula": None,
+        "pubchem_cid": None,
+        "chembl_id": None,
+        "max_phase": None,
+        "clinical_phase_label": "Preclinical / Unindexed",
+        "bioactivity_count": None,
+        "source_status": "Novel / Unindexed Structure — Pure Computational Screening"
+    }
+    if requests is None or not smiles or not str(smiles).strip():
+        return fallback
+
+    mol = Chem.MolFromSmiles(str(smiles).strip())
+    if mol is None:
+        return fallback
+
+    canon_smi = Chem.MolToSmiles(mol, canonical=True)
+    inchi_key = Chem.MolToInchiKey(mol)
+
+    official_name = None
+    iupac_name = None
+    mol_formula = None
+    pubchem_cid = None
+    chembl_id = None
+    max_phase = None
+    bioactivity_count = None
+
+    # 1. PubChem PUG-REST POST lookup
+    try:
+        pubchem_url = (
+            "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/"
+            "property/Title,IUPACName,MolecularFormula/JSON"
+        )
+        resp = requests.post(pubchem_url, data={"smiles": canon_smi}, timeout=4)
+        if resp.status_code == 200:
+            props_list = resp.json().get("PropertyTable", {}).get("Properties", [])
+            if props_list:
+                p0 = props_list[0]
+                pubchem_cid = p0.get("CID")
+                official_name = p0.get("Title") or official_name
+                iupac_name = p0.get("IUPACName")
+                mol_formula = p0.get("MolecularFormula")
+    except Exception:
+        pass
+
+    # 2. ChEMBL REST API molecule lookup (canonical SMILES, then InChIKey fallback)
+    try:
+        chembl_mol_url = "https://www.ebi.ac.uk/chembl/api/data/molecule.json"
+        m_data = None
+        for params in (
+            {"molecule_structures__canonical_smiles__exact": canon_smi, "limit": 1},
+            {"molecule_structures__standard_inchi_key__exact": inchi_key, "limit": 1},
+        ):
+            resp = requests.get(chembl_mol_url, params=params, headers={"Accept": "application/json"}, timeout=4)
+            if resp.status_code == 200:
+                mols = resp.json().get("molecules", [])
+                if mols:
+                    m_data = mols[0]
+                    break
+        if m_data:
+            chembl_id = m_data.get("molecule_chembl_id")
+            max_phase = m_data.get("max_phase")
+            if not official_name and m_data.get("pref_name"):
+                official_name = m_data.get("pref_name")
+    except Exception:
+        pass
+
+    # 3. ChEMBL bioactivity assay count lookup
+    if chembl_id:
+        try:
+            act_url = "https://www.ebi.ac.uk/chembl/api/data/activity.json"
+            resp = requests.get(
+                act_url,
+                params={"molecule_chembl_id": chembl_id, "limit": 1},
+                headers={"Accept": "application/json"},
+                timeout=4
+            )
+            if resp.status_code == 200:
+                bioactivity_count = resp.json().get("page_meta", {}).get("total_count")
+        except Exception:
+            pass
+
+    found = bool(pubchem_cid is not None or chembl_id is not None)
+    if not found:
+        return fallback
+
+    return {
+        "found": True,
+        "official_name": official_name,
+        "iupac_name": iupac_name,
+        "molecular_formula": mol_formula,
+        "pubchem_cid": pubchem_cid,
+        "chembl_id": chembl_id,
+        "max_phase": max_phase,
+        "clinical_phase_label": _format_clinical_phase(max_phase),
+        "bioactivity_count": bioactivity_count,
+        "source_status": "Resolved via PubChem / ChEMBL"
     }

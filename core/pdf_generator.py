@@ -118,6 +118,7 @@ def generate_cancer_discovery_pdf(
     history_records: Optional[List[Dict[str, Any]]] = None,
     in_domain: bool = True,
     max_similarity: Optional[float] = None,
+    external_intel: Optional[Dict[str, Any]] = None,
     **kwargs
 ) -> bytes:
     """
@@ -281,6 +282,19 @@ def generate_cancer_discovery_pdf(
         [Paragraph("<b>H-Bond Donors / Acceptors:</b>", body_style), Paragraph(f"{properties.get('hbd', 0)} / {properties.get('hba', 0)}", body_style)],
         [Paragraph("<b>Lipinski Ro5 Compliance:</b>", body_style), Paragraph(f"<b>{druglike_str}</b> ({properties.get('ro5_violations', 0)} violations)", body_style)]
     ]
+    if external_intel and external_intel.get("found"):
+        ext_id_parts = []
+        if external_intel.get("chembl_id"):
+            ext_id_parts.append(external_intel["chembl_id"])
+        if external_intel.get("pubchem_cid"):
+            ext_id_parts.append(f"PubChem CID {external_intel['pubchem_cid']}")
+        ext_id_str = " | ".join(ext_id_parts) or "Indexed"
+        prop_data.append([Paragraph("<b>External Registry ID:</b>", body_style), Paragraph(ext_id_str, body_style)])
+        if external_intel.get("official_name"):
+            prop_data.append([Paragraph("<b>Official Name:</b>", body_style), Paragraph(str(external_intel["official_name"])[:50], body_style)])
+        prop_data.append([Paragraph("<b>Clinical Phase:</b>", body_style), Paragraph(str(external_intel.get("clinical_phase_label", "N/A")), body_style)])
+        if external_intel.get("bioactivity_count") is not None:
+            prop_data.append([Paragraph("<b>ChEMBL Bioactivities:</b>", body_style), Paragraph(f"{external_intel['bioactivity_count']:,} records", body_style)])
     prop_table = Table(prop_data, colWidths=[2.0 * inch, 2.7 * inch])
     prop_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#F8FAFC')),

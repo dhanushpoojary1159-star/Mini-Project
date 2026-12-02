@@ -35,6 +35,7 @@ from core.chemistry import (
     generate_2d_structure_image_bytes,
     compute_normalized_lipinski_radar_data,
     compute_fingerprint_activation_summary,
+    fetch_external_compound_intel,
     SAMPLE_MOLECULES
 )
 from core.models import model_manager
@@ -216,6 +217,12 @@ if not hasattr(model_mgr, "check_applicability_domain"):
     model_mgr = get_initialized_model_manager(_cache_version="v2")
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_cached_external_intel(canonical_smiles: str):
+    """Caches PubChem/ChEMBL API lookups for 1 hour to respect rate limits."""
+    return fetch_external_compound_intel(canonical_smiles)
+
+
 # ----------------- Top Header Banner ----------------- #
 st.markdown("""
 <div class="app-header">
@@ -369,6 +376,7 @@ if run_screening:
                 else:
                     ad_status = {"in_domain": True, "max_similarity": None}
                 canonical_smiles = details.get("canonical_smiles", smiles_input)
+                ext_intel = get_cached_external_intel(canonical_smiles)
 
                 stored_rec = rag_engine.add_inference_record(
                     smiles=canonical_smiles,
@@ -400,6 +408,7 @@ if run_screening:
                     "preds": preds,
                     "in_domain": ad_status["in_domain"],
                     "max_similarity": ad_status["max_similarity"],
+                    "external_intel": ext_intel,
                     "stored_rec": stored_rec,
                     "is_active": is_active,
                     "mean_conf": mean_conf,
@@ -478,6 +487,31 @@ with tab1:
                 "Out-of-Domain Scaffold Warning: This compound has low structural similarity to the trained "
                 "ChEMBL target space; computational prediction has elevated false-negative risk and requires wet-lab validation."
             )
+
+        ext = cur.get("external_intel") or {}
+        if ext.get("found"):
+            ext_name = ext.get("official_name") or cur["name"]
+            ext_chembl = ext.get("chembl_id") or "Not indexed in ChEMBL"
+            ext_cid = f"CID {ext['pubchem_cid']}" if ext.get("pubchem_cid") else "N/A"
+            ext_phase = ext.get("clinical_phase_label", "Preclinical / Unindexed")
+            ext_assays = f"{ext['bioactivity_count']:,}" if ext.get("bioactivity_count") is not None else "N/A"
+            st.markdown(f"""
+            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-left:4px solid #0284C7;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12.5px;color:#334155;">
+                <b style="color:#0F172A;">External Repository Reference (ChEMBL / PubChem):</b>
+                &nbsp;<b>Official Name:</b> {ext_name} &bull;
+                <b>ChEMBL ID:</b> <code>{ext_chembl}</code> &bull;
+                <b>PubChem:</b> {ext_cid} &bull;
+                <b>Clinical Phase:</b> {ext_phase} &bull;
+                <b>ChEMBL Bioactivities:</b> {ext_assays}
+            </div>
+            """, unsafe_allow_html=True)
+        else:
+            st.markdown("""
+            <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-left:4px solid #64748B;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12.5px;color:#475569;">
+                <b style="color:#0F172A;">External Repository Reference (ChEMBL / PubChem):</b>
+                Novel / Unindexed Structure — Pure Computational Screening
+            </div>
+            """, unsafe_allow_html=True)
 
         # Left Column: Structure + Verdict + Per-Model Table | Right Column: Side-by-Side Plotly Charts
         col_left, col_right = st.columns([1.25, 1.75])
@@ -783,6 +817,7 @@ with tab3:
                 if "in_domain" in _sig_params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in _sig_params.values()):
                     _pdf_kwargs["in_domain"] = cur.get("in_domain", True)
                     _pdf_kwargs["max_similarity"] = cur.get("max_similarity", None)
+                    _pdf_kwargs["external_intel"] = cur.get("external_intel", None)
                 pdf_bytes = _pdf_fn(**_pdf_kwargs)
                 st.download_button(
                     label="Export Official PDF Report (Active Molecule)",

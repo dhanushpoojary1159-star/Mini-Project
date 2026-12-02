@@ -168,6 +168,14 @@ class TestModelsModule(unittest.TestCase):
             predictions=preds,
             in_domain=False,
             max_similarity=0.3214,
+            external_intel={
+                "found": True,
+                "official_name": "Olaparib",
+                "chembl_id": "CHEMBL521686",
+                "pubchem_cid": 23725625,
+                "clinical_phase_label": "Phase 4 (Approved Drug)",
+                "bioactivity_count": 412
+            },
             extra_future_metadata="ignored_safely"
         )
         self.assertIsInstance(pdf_bytes, bytes)

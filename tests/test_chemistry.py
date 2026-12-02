@@ -4,6 +4,7 @@ Validates SMILES parsing, strict chemical cross-verification, Lipinski profiles,
 """
 
 import unittest
+from unittest.mock import patch, MagicMock
 import numpy as np
 from core.chemistry import (
     validate_smiles,
@@ -14,6 +15,7 @@ from core.chemistry import (
     compute_nearest_neighbors_tanimoto,
     compute_applicability_domain_score,
     compute_fingerprint_activation_summary,
+    fetch_external_compound_intel,
     SAMPLE_MOLECULES
 )
 
@@ -152,6 +154,44 @@ class TestChemistryModule(unittest.TestCase):
         self.assertEqual(ad["tier"], "High")
         self.assertGreaterEqual(ad["max_similarity"], 0.70)
         self.assertIsNotNone(ad["nearest_compound"])
+
+    def test_fetch_external_compound_intel_mocked_and_offline(self):
+        """Tests PubChem/ChEMBL live lookup with mocked responses and graceful offline fallback."""
+        ola_smiles = "O=C(c1cc(Cc2n[nH]c(=O)c3ccccc23)ccc1F)N1CCN(C(=O)C2CC2)CC1"
+
+        mock_pubchem = MagicMock(status_code=200)
+        mock_pubchem.json.return_value = {
+            "PropertyTable": {
+                "Properties": [{
+                    "CID": 23725625,
+                    "Title": "Olaparib",
+                    "IUPACName": "4-[[3-[4-(cyclopropanecarbonyl)piperazine-1-carbonyl]-4-fluorophenyl]methyl]-2H-phthalazin-1-one",
+                    "MolecularFormula": "C24H23FN4O3"
+                }]
+            }
+        }
+        mock_chembl_mol = MagicMock(status_code=200)
+        mock_chembl_mol.json.return_value = {
+            "molecules": [{"molecule_chembl_id": "CHEMBL521686", "max_phase": 4.0, "pref_name": "OLAPARIB"}]
+        }
+        mock_chembl_act = MagicMock(status_code=200)
+        mock_chembl_act.json.return_value = {"page_meta": {"total_count": 412}}
+
+        with patch("core.chemistry.requests.post", return_value=mock_pubchem), \
+             patch("core.chemistry.requests.get", side_effect=[mock_chembl_mol, mock_chembl_act]):
+            intel = fetch_external_compound_intel(ola_smiles)
+            self.assertTrue(intel["found"])
+            self.assertEqual(intel["official_name"], "Olaparib")
+            self.assertEqual(intel["chembl_id"], "CHEMBL521686")
+            self.assertEqual(intel["pubchem_cid"], 23725625)
+            self.assertEqual(intel["clinical_phase_label"], "Phase 4 (Approved Drug)")
+            self.assertEqual(intel["bioactivity_count"], 412)
+
+        with patch("core.chemistry.requests.post", side_effect=OSError("Offline")), \
+             patch("core.chemistry.requests.get", side_effect=OSError("Offline")):
+            offline_intel = fetch_external_compound_intel(ola_smiles)
+            self.assertFalse(offline_intel["found"])
+            self.assertIn("Novel / Unindexed Structure", offline_intel["source_status"])
 
 
 if __name__ == "__main__":
