@@ -9,8 +9,9 @@ Provides high-performance RESTful endpoints for:
 """
 
 import re
+import inspect
 from typing import List, Optional, Dict, Any
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from core.chemistry import (
@@ -21,6 +22,7 @@ from core.chemistry import (
     generate_2d_structure_base64,
     compute_normalized_lipinski_radar_data,
     compute_fingerprint_activation_summary,
+    fetch_external_compound_intel,
     SAMPLE_MOLECULES
 )
 from core.models import model_manager
@@ -76,6 +78,9 @@ def sanitize_filename(name: str, suffix: str = "_report.pdf") -> str:
 def get_system_status():
     """Health check & project academic metadata."""
     metrics = model_manager.get_benchmark_metrics()
+    if model_manager.dataset_df is None:
+        model_manager.initialize()
+    dataset_count = int(len(model_manager.dataset_df)) if model_manager.dataset_df is not None else 0
     return {
         "status": "online",
         "project": "Quantum Enhanced Machine Learning for Accelerated Cancer Therapeutics Discovery",
@@ -88,8 +93,8 @@ def get_system_status():
             f"Random Forest ({metrics.get('rf', {}).get('accuracy', 0.820)*100:.1f}% 5-fold CV)",
             f"Quantum SVM (QSVM {metrics.get('qsvm', {}).get('accuracy', 0.613)*100:.1f}% 5-fold CV)"
         ],
-        "dataset_compounds": 217,
-        "evaluation_source": "data/metrics.json (Real Stratified 5-Fold CV & Scaffold Split)"
+        "dataset_compounds": dataset_count,
+        "evaluation_source": "data/metrics.json (Real Stratified 5-Fold CV & Stratified Hold-Out Split)"
     }
 
 
@@ -125,9 +130,10 @@ def predict_compound(req: PredictionRequest):
     radar_data = compute_normalized_lipinski_radar_data(props)
     structure_img_b64 = generate_2d_structure_base64(mol, width=320, height=280)
 
-    # 3. Model Inference & Applicability Domain Check
+    # 3. Model Inference, Applicability Domain & External Reference Lookup
     predictions = model_manager.predict_fingerprint(fp, model_key=model_choice)
     ad_status = model_manager.check_applicability_domain(fp, threshold=0.35)
+    ext_intel = fetch_external_compound_intel(canonical_smi)
 
     # 4. Consensus & Storage in Table-RAG
     stored_record = rag_engine.add_inference_record(
@@ -152,6 +158,7 @@ def predict_compound(req: PredictionRequest):
         "predictions": predictions,
         "in_domain": ad_status["in_domain"],
         "max_similarity": ad_status["max_similarity"],
+        "external_intel": ext_intel,
         "radar_data": radar_data,
         "fingerprint_summary": fp_summary,
         "consensus": stored_record["consensus"],
@@ -198,6 +205,7 @@ def batch_predict_compounds(req: BatchPredictionRequest):
         props = get_molecular_properties(mol)
         fp = generate_morgan_fingerprint(mol)
         preds = model_manager.predict_fingerprint(fp, model_key=model_choice)
+        ad_status = model_manager.check_applicability_domain(fp, threshold=0.35)
         rec = rag_engine.add_inference_record(
             smiles=canonical_smi,
             compound_name=item.compound_name or "Candidate Molecule",
@@ -211,6 +219,8 @@ def batch_predict_compounds(req: BatchPredictionRequest):
             "status": "success",
             "properties": props,
             "predictions": preds,
+            "in_domain": ad_status["in_domain"],
+            "max_similarity": ad_status["max_similarity"],
             "consensus": rec["consensus"]
         })
 
@@ -249,28 +259,6 @@ def get_sample_molecules():
     }
 
 
-@router.get("/api/dataset")
-def get_dataset(page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=50)):
-    """Retrieves paginated entries from the ChEMBL anticancer dataset."""
-    df = model_manager.dataset_df
-    if df is None:
-        model_manager.initialize()
-        df = model_manager.dataset_df
-
-    total = len(df)
-    start_idx = (page - 1) * page_size
-    end_idx = start_idx + page_size
-    page_data = df.iloc[start_idx:end_idx].fillna("").to_dict(orient="records")
-
-    return {
-        "status": "success",
-        "page": page,
-        "page_size": page_size,
-        "total_records": total,
-        "records": page_data
-    }
-
-
 @router.get("/api/export/csv")
 def export_screening_csv():
     """Exports screening history as a downloadable CSV."""
@@ -298,19 +286,27 @@ def export_screening_pdf(req: PDFExportRequest):
     fp = generate_morgan_fingerprint(mol)
     preds = model_manager.predict_fingerprint(fp, model_key="all")
     ad_status = model_manager.check_applicability_domain(fp, threshold=0.35)
+    ext_intel = fetch_external_compound_intel(canonical_smi)
 
     # Generate RAG summary for this molecule
     rag_res = rag_engine.query_rag(f"Summary for {req.compound_name} with smiles {canonical_smi}")
 
-    pdf_bytes = generate_cancer_discovery_pdf(
-        smiles=canonical_smi,
-        compound_name=req.compound_name.strip(),
-        properties=props,
-        predictions=preds,
-        rag_summary=rag_res.get("summary"),
-        in_domain=ad_status["in_domain"],
-        max_similarity=ad_status["max_similarity"]
-    )
+    pdf_kwargs = {
+        "smiles": canonical_smi,
+        "compound_name": req.compound_name.strip(),
+        "properties": props,
+        "predictions": preds,
+        "rag_summary": rag_res.get("summary"),
+        "in_domain": ad_status["in_domain"],
+        "max_similarity": ad_status["max_similarity"],
+    }
+    sig_params = inspect.signature(generate_cancer_discovery_pdf).parameters
+    if "external_intel" in sig_params or any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in sig_params.values()
+    ):
+        pdf_kwargs["external_intel"] = ext_intel
+
+    pdf_bytes = generate_cancer_discovery_pdf(**pdf_kwargs)
 
     safe_filename = sanitize_filename(req.compound_name, suffix="_report.pdf")
 

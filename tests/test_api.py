@@ -66,6 +66,9 @@ class TestApiModule(unittest.TestCase):
         self.assertIn("svm", res["predictions"])
         self.assertIn("rf", res["predictions"])
         self.assertIn("qsvm", res["predictions"])
+        self.assertIn("in_domain", res)
+        self.assertIn("max_similarity", res)
+        self.assertIn("external_intel", res)
 
     def test_predict_compound_mismatched(self):
         """Tests /api/predict rejects mismatched name and SMILES with HTTP 400."""
