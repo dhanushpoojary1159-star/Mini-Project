@@ -1,6 +1,6 @@
 """
 Quantum Cancer Therapeutics Discovery - REST API Endpoints
-Provides high-performance RESTful endpoints for:
+Provides High-performance RESTful endpoints for:
 - SMILES validation, 2D structure rendering, and physicochemical calculation
 - Classical SVM, Random Forest, and QSVM inferences
 - Table-RAG exploratory scientific question answering
