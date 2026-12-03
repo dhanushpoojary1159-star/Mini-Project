@@ -58,38 +58,43 @@ def get_theme_palette(theme: str) -> Dict[str, str]:
     if theme == "dark":
         return {
             "bg": "#0B1120",
-            "surface": "#111827",
-            "surface_alt": "#1E293B",
+            "surface": "#1E293B",
+            "surface_alt": "#0F172A",
             "border": "#334155",
-            "text": "#F1F5F9",
-            "muted": "#94A3B8",
+            "text": "#F8FAFC",
+            "muted": "#CBD5E1",
             "header_bg": "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)",
             "tab_active_bg": "#1E293B",
+            "tab_active_text": "#38BDF8",
+            "tab_inactive_text": "#94A3B8",
             "plotly_template": "plotly_dark",
-            "paper_bg": "#111827",
-            "plot_bg": "#0F172A",
+            "paper_bg": "rgba(0,0,0,0)",
+            "plot_bg": "rgba(0,0,0,0)",
             "verdict_active_bg": "#064E3B",
             "verdict_active_text": "#6EE7B7",
             "verdict_inactive_bg": "#7F1D1D",
             "verdict_inactive_text": "#FCA5A5",
-            "verdict_desc": "#E2E8F0",
-            "table_head_bg": "#1E293B",
-            "table_head_text": "#E2E8F0",
-            "table_row_border": "#1F2937",
+            "verdict_desc": "#F8FAFC",
+            "table_head_bg": "#0F172A",
+            "table_head_text": "#F8FAFC",
+            "table_row_border": "#334155",
             "badge_active_bg": "#065F46",
             "badge_active_text": "#A7F3D0",
             "badge_inactive_bg": "#991B1B",
             "badge_inactive_text": "#FECACA",
+            "option_hover": "#334155",
         }
     return {
         "bg": "#F8FAFC",
         "surface": "#FFFFFF",
         "surface_alt": "#F1F5F9",
-        "border": "#CBD5E1",
+        "border": "#E2E8F0",
         "text": "#0F172A",
         "muted": "#64748B",
         "header_bg": "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)",
         "tab_active_bg": "#FFFFFF",
+        "tab_active_text": "#0284C7",
+        "tab_inactive_text": "#64748B",
         "plotly_template": "plotly_white",
         "paper_bg": "#FFFFFF",
         "plot_bg": "#F8FAFC",
@@ -105,6 +110,7 @@ def get_theme_palette(theme: str) -> Dict[str, str]:
         "badge_active_text": "#047857",
         "badge_inactive_bg": "#FEF2F2",
         "badge_inactive_text": "#B91C1C",
+        "option_hover": "#F1F5F9",
     }
 
 
@@ -115,91 +121,153 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
         <style>
             @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
 
-            html, body, [class*="css"], .stApp, [data-testid="stAppViewContainer"] {{
+            html, body, [class*="css"], .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"], .main {{
                 font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
                 background-color: {pal['bg']} !important;
                 color: {pal['text']} !important;
             }}
 
-            [data-testid="stHeader"] {{
-                background-color: transparent !important;
-            }}
-
             code, pre {{
                 font-family: 'JetBrains Mono', monospace !important;
+                color: {'#7DD3FC' if theme == 'dark' else '#0369A1'} !important;
             }}
 
+            /* High-contrast typography across Streamlit text & widget labels */
+            [data-testid="stMarkdownContainer"] p,
+            [data-testid="stMarkdownContainer"] li,
+            [data-testid="stMarkdownContainer"] span,
+            [data-testid="stMarkdownContainer"] label,
+            [data-testid="stMarkdownContainer"] h1,
+            [data-testid="stMarkdownContainer"] h2,
+            [data-testid="stMarkdownContainer"] h3,
+            [data-testid="stMarkdownContainer"] h4,
+            [data-testid="stMarkdownContainer"] h5,
+            [data-testid="stMarkdownContainer"] h6,
+            [data-testid="stWidgetLabel"] p,
+            [data-testid="stWidgetLabel"] label {{
+                color: {pal['text']} !important;
+            }}
+
+            [data-testid="stCaptionContainer"],
+            [data-testid="stCaptionContainer"] p {{
+                color: {pal['muted']} !important;
+            }}
+
+            /* Main Hero Banner */
             .app-header {{
                 background: {pal['header_bg']};
-                border-radius: 8px;
+                border-radius: 10px;
                 padding: 14px 20px;
                 color: #FFFFFF;
                 margin-bottom: 14px;
                 border-left: 5px solid #0284C7;
-                box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10);
             }}
             .app-title {{
                 font-size: 19px;
                 font-weight: 700;
                 letter-spacing: -0.01em;
                 margin: 0;
-                color: #FFFFFF;
+                color: #FFFFFF !important;
             }}
             .app-subtitle {{
                 font-size: 12.5px;
-                color: #94A3B8;
+                color: #94A3B8 !important;
                 margin: 3px 0 0 0;
                 font-weight: 400;
             }}
 
-            .hero-anchor {{
-                color: #FFFFFF;
-            }}
-            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) {{
-                background: {pal['header_bg']};
-                border-radius: 10px;
-                padding: 12px 18px;
-                margin-bottom: 14px;
-                border-left: 5px solid #0284C7;
-                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10);
+            /* Top-Right Circular Profile Popover Row */
+            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) {{
+                margin-bottom: 6px !important;
                 align-items: center !important;
             }}
-            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] {{
-                display: flex;
-                justify-content: flex-end;
+            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stColumn"]:last-child > div,
+            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] {{
+                display: flex !important;
+                justify-content: flex-end !important;
+                width: 100%;
             }}
-            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > div > button,
-            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > button {{
-                width: 42px !important;
-                height: 42px !important;
-                min-height: 42px !important;
-                padding: 0 !important;
+            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > button,
+            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > div > button,
+            .st-key-user_avatar_popover > button,
+            .st-key-user_avatar_popover > div > button {{
                 border-radius: 50% !important;
-                background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%) !important;
-                border: 2px solid #38BDF8 !important;
-                color: #FFFFFF !important;
-                font-weight: 800 !important;
-                font-size: 15px !important;
-                display: inline-flex !important;
+                width: 44px !important;
+                height: 44px !important;
+                min-height: 44px !important;
+                padding: 0 !important;
+                display: flex !important;
                 align-items: center !important;
                 justify-content: center !important;
-                box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35) !important;
+                font-weight: 700 !important;
+                font-size: 16px !important;
+                background: linear-gradient(135deg, #0284C7, #2563EB) !important;
+                color: #FFFFFF !important;
+                border: 2px solid #38BDF8 !important;
+                box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35) !important;
             }}
-            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > div > button:hover,
-            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > button:hover {{
+            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > button:hover,
+            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > div > button:hover,
+            .st-key-user_avatar_popover > button:hover,
+            .st-key-user_avatar_popover > div > button:hover {{
                 border-color: #BAE6FD !important;
-                transform: scale(1.03);
+                transform: scale(1.04);
             }}
-            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > div > button svg,
-            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > button svg {{
+            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > button svg,
+            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > div > button svg,
+            .st-key-user_avatar_popover > button svg,
+            .st-key-user_avatar_popover > div > button svg {{
                 display: none !important;
+            }}
+
+            /* Popovers, Dropdown Menus & Form Inputs */
+            [data-baseweb="input"] > div,
+            [data-baseweb="input"] input,
+            [data-baseweb="select"] > div,
+            [data-baseweb="select"] span,
+            [data-baseweb="select"] input,
+            .stTextInput > div > div > input,
+            .stSelectbox > div > div {{
+                background-color: {pal['surface']} !important;
+                border-radius: 6px !important;
+                border-color: {pal['border']} !important;
+                color: {pal['text']} !important;
+                font-size: 13px !important;
+            }}
+            [data-baseweb="select"] svg {{
+                fill: {pal['muted']} !important;
+            }}
+            [data-baseweb="popover"],
+            [data-baseweb="popover"] > div,
+            [data-testid="stPopoverBody"] {{
+                background-color: {pal['surface']} !important;
+                border: 1px solid {pal['border']} !important;
+                color: {pal['text']} !important;
+                border-radius: 10px !important;
             }}
             [data-testid="stPopoverBody"] button {{
                 width: 100% !important;
                 height: auto !important;
                 border-radius: 6px !important;
-                padding: 6px 14px !important;
+                padding: 7px 14px !important;
             }}
+            [role="listbox"],
+            [role="listbox"] ul {{
+                background-color: {pal['surface']} !important;
+                border: 1px solid {pal['border']} !important;
+                color: {pal['text']} !important;
+            }}
+            [role="option"] {{
+                background-color: {pal['surface']} !important;
+                color: {pal['text']} !important;
+            }}
+            [role="option"]:hover,
+            [role="option"][aria-selected="true"] {{
+                background-color: {pal['option_hover']} !important;
+                color: {pal['text']} !important;
+            }}
+
             .popover-user-header {{
                 display: flex;
                 align-items: center;
@@ -209,12 +277,12 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             .popover-user-name {{
                 font-size: 13.5px;
                 font-weight: 700;
-                color: {pal['text']};
+                color: {pal['text']} !important;
                 line-height: 1.2;
             }}
             .popover-user-email {{
                 font-size: 11.5px;
-                color: {pal['muted']};
+                color: {pal['muted']} !important;
                 line-height: 1.3;
                 word-break: break-all;
             }}
@@ -230,7 +298,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 width: 34px;
                 height: 34px;
                 border-radius: 50%;
-                background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%);
+                background: linear-gradient(135deg, #0284C7, #2563EB);
                 color: #FFFFFF;
                 display: inline-flex;
                 align-items: center;
@@ -402,44 +470,73 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 border-bottom: 2px solid {pal['border']};
                 margin-bottom: 14px;
             }}
-            .stTabs [data-baseweb="tab"] {{
+            .stTabs [data-baseweb="tab"],
+            [data-testid="stTab"] {{
                 font-size: 13.5px !important;
                 font-weight: 600 !important;
                 padding: 8px 16px !important;
-                color: {pal['muted']} !important;
+                color: {pal['tab_inactive_text']} !important;
                 border-radius: 6px 6px 0 0 !important;
+                background-color: transparent !important;
             }}
-            .stTabs [aria-selected="true"] {{
-                color: #0284C7 !important;
-                border-bottom: 2px solid #0284C7 !important;
+            [data-testid="stTab"] p {{
+                color: inherit !important;
+            }}
+            .stTabs [aria-selected="true"],
+            [data-testid="stTab"][aria-selected="true"] {{
+                color: {pal['tab_active_text']} !important;
+                border-bottom: 2px solid {pal['tab_active_text']} !important;
                 background-color: {pal['tab_active_bg']} !important;
             }}
 
-            .stButton>button {{
+            .stButton > button,
+            .stDownloadButton > button {{
                 font-weight: 600 !important;
                 border-radius: 6px !important;
                 padding: 6px 14px !important;
+            }}
+            .stButton > button:not([kind="primary"]),
+            .stDownloadButton > button {{
+                background-color: {pal['surface']} !important;
+                border: 1px solid {pal['border']} !important;
+                color: {pal['text']} !important;
+            }}
+            .stButton > button:not([kind="primary"]):hover,
+            .stDownloadButton > button:hover {{
+                background-color: {pal['option_hover']} !important;
+                border-color: #38BDF8 !important;
+            }}
+            .stButton > button[kind="primary"] {{
+                background-color: #0284C7 !important;
+                border: 1px solid #0284C7 !important;
+                color: #FFFFFF !important;
             }}
 
             [data-testid="stSidebar"], [data-testid="collapsedControl"] {{
                 display: none !important;
             }}
 
-            .stTextInput>div>div>input, .stSelectbox>div>div {{
-                background-color: {pal['surface']} !important;
-                border-radius: 6px !important;
-                border: 1px solid {pal['border']} !important;
-                color: {pal['text']} !important;
-                font-size: 13px !important;
-            }}
             [data-testid="stMetric"] {{
-                background-color: {pal['surface']};
-                border: 1px solid {pal['border']};
+                background-color: {pal['surface']} !important;
+                border: 1px solid {pal['border']} !important;
                 border-radius: 8px;
                 padding: 10px 12px;
             }}
-            [data-testid="stMetricLabel"], [data-testid="stMetricValue"] {{
+            [data-testid="stMetricLabel"],
+            [data-testid="stMetricLabel"] p,
+            [data-testid="stMetricValue"],
+            [data-testid="stMetricValue"] div {{
                 color: {pal['text']} !important;
+            }}
+            [data-testid="stExpander"] {{
+                background-color: {pal['surface']} !important;
+                border: 1px solid {pal['border']} !important;
+                border-radius: 8px !important;
+            }}
+            [data-testid="stDataFrame"] {{
+                background-color: {pal['surface']} !important;
+                border: 1px solid {pal['border']} !important;
+                border-radius: 8px !important;
             }}
         </style>
         """,
@@ -589,7 +686,7 @@ def get_cached_external_intel(canonical_smiles: str):
     return fetch_external_compound_intel(canonical_smiles)
 
 
-# ----------------- Full-Width Navy Hero Banner + Circular Avatar Popover ----------------- #
+# ----------------- Top-Right Circular Avatar Popover & Hero Banner ----------------- #
 safe_user_name = html.escape(auth_user["name"])
 safe_user_email = html.escape(auth_user["email"])
 avatar_url = auth_user.get("picture_url")
@@ -600,8 +697,10 @@ if avatar_url:
     st.markdown(
         f"""
         <style>
-            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > div > button,
-            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > button {{
+            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > button,
+            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > div > button,
+            .st-key-user_avatar_popover > button,
+            .st-key-user_avatar_popover > div > button {{
                 background-image: url("{html.escape(str(avatar_url))}") !important;
                 background-size: cover !important;
                 background-position: center !important;
@@ -614,20 +713,12 @@ if avatar_url:
 else:
     avatar_html = f'<span class="profile-avatar-fallback">{initial_char}</span>'
 
-top_col1, top_col2 = st.columns([11, 1], vertical_alignment="center")
-with top_col1:
-    st.markdown(
-        """
-        <div class="hero-anchor">
-            <h1 class="app-title">Quantum Cancer Therapeutics Discovery</h1>
-            <p class="app-subtitle">Computational Bioactivity &amp; Drug-Likeness Screening Workstation</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+nav_left, nav_right = st.columns([11, 1], vertical_alignment="center")
+with nav_left:
+    st.markdown('<div class="top-avatar-anchor" style="height:1px;"></div>', unsafe_allow_html=True)
 
-with top_col2:
-    with st.popover(initial_char, help=f"{auth_user['name']} ({auth_user['email']})"):
+with nav_right:
+    with st.popover(initial_char, key="user_avatar_popover", help=f"{auth_user['name']} ({auth_user['email']})"):
         st.markdown(
             f"""
             <div class="popover-user-header">
@@ -660,6 +751,16 @@ with top_col2:
                 st.logout()
             else:
                 st.rerun()
+
+st.markdown(
+    """
+    <div class="app-header">
+        <h1 class="app-title">Quantum Cancer Therapeutics Discovery</h1>
+        <p class="app-subtitle">Computational Bioactivity &amp; Drug-Likeness Screening Workstation</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 # =========================================================================
@@ -762,6 +863,7 @@ def render_analytics_dashboard(user: Dict[str, Any], pal: Dict[str, str]) -> Non
             template=pal["plotly_template"],
             title=dict(text="Active vs. Inactive Breakdown", font=dict(size=14)),
             paper_bgcolor=pal["paper_bg"],
+            plot_bgcolor=pal["plot_bg"],
             font=dict(family="Inter, sans-serif", color=pal["text"]),
             height=340,
             margin=dict(t=50, b=20, l=20, r=20),
@@ -1258,6 +1360,7 @@ with tab1:
                     title=dict(text="Oral Drug-Likeness Radar", font=dict(size=13, weight="bold")),
                     legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(size=10)),
                     paper_bgcolor=pal["paper_bg"],
+                    plot_bgcolor=pal["plot_bg"],
                     font=dict(family="Inter, sans-serif", color=pal["text"]),
                     height=360,
                     margin=dict(t=50, b=30, l=35, r=35),
@@ -1318,6 +1421,7 @@ with tab2:
                     )
                 ],
                 paper_bgcolor=pal["paper_bg"],
+                plot_bgcolor=pal["plot_bg"],
                 font=dict(family="Inter, sans-serif", color=pal["text"]),
                 height=340,
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(size=10)),
