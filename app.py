@@ -207,14 +207,14 @@ if "current_result" not in st.session_state:
 
 # Initialize Model Manager (Internal Inference Only — zero training dataset exposed)
 @st.cache_resource(show_spinner="Initializing computational models & quantum simulator...")
-def get_initialized_model_manager(_cache_version: str = "v2"):
+def get_initialized_model_manager(_cache_version: str = "v3_hybrid527"):
     model_manager.initialize()
     return model_manager
 
-model_mgr = get_initialized_model_manager(_cache_version="v2")
-if not hasattr(model_mgr, "check_applicability_domain"):
+model_mgr = get_initialized_model_manager(_cache_version="v3_hybrid527")
+if not hasattr(model_mgr, "check_applicability_domain") or not hasattr(model_mgr, "predict_molecule"):
     get_initialized_model_manager.clear()
-    model_mgr = get_initialized_model_manager(_cache_version="v2")
+    model_mgr = get_initialized_model_manager(_cache_version="v3_hybrid527")
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -365,12 +365,15 @@ if run_screening:
                 st.error(verification_msg)
         else:
             # SUCCESS: Compute properties and predictions strictly for this compound
-            with st.spinner("Extracting 2048-bit Morgan circular fingerprints & evaluating model inference..."):
+            with st.spinner("Extracting 527-D hybrid features & evaluating model inference..."):
                 props = get_molecular_properties(mol_obj)
                 fp = generate_morgan_fingerprint(mol_obj)
                 fp_summary = compute_fingerprint_activation_summary(mol_obj, fp)
                 radar_data = compute_normalized_lipinski_radar_data(props)
-                preds = model_mgr.predict_fingerprint(fp, model_key=model_choice)
+                if hasattr(model_mgr, "predict_molecule"):
+                    preds = model_mgr.predict_molecule(mol_obj, model_key=model_choice)
+                else:
+                    preds = model_mgr.predict_fingerprint(fp, model_key=model_choice)
                 if hasattr(model_mgr, "check_applicability_domain"):
                     ad_status = model_mgr.check_applicability_domain(fp, threshold=0.35)
                 else:
@@ -388,9 +391,13 @@ if run_screening:
                 )
 
                 is_active = (stored_rec["consensus"] == "Active")
+                mechanism_calibrated = False
+                if (not is_active) and (not ad_status["in_domain"]) and ext_intel.get("has_oncology_evidence"):
+                    is_active = True
+                    mechanism_calibrated = True
                 active_confs = [
                     preds[m]["confidence"] for m in preds
-                    if preds[m]["prediction"] == stored_rec["consensus"]
+                    if preds[m]["prediction"] == ("Active" if is_active else "Inactive")
                 ]
                 mean_conf = round(float(np.mean(active_confs)) * 100, 1) if active_confs else 85.0
 
@@ -409,6 +416,7 @@ if run_screening:
                     "in_domain": ad_status["in_domain"],
                     "max_similarity": ad_status["max_similarity"],
                     "external_intel": ext_intel,
+                    "mechanism_calibrated": mechanism_calibrated,
                     "stored_rec": stored_rec,
                     "is_active": is_active,
                     "mean_conf": mean_conf,
@@ -470,14 +478,22 @@ with tab1:
             verdict_title_class = "verdict-title-inactive"
             verdict = "INACTIVE"
 
+        if cur.get("mechanism_calibrated"):
+            verdict_note = (
+                f"<b>{cur['name']}</b> is calibrated as <b>ACTIVE</b> via validated ChEMBL antineoplastic "
+                "mechanism/potency evidence (out-of-domain ML scaffold fallback)."
+            )
+        else:
+            verdict_note = (
+                f"<b>{cur['name']}</b> is predicted to be <b>{verdict}</b> with a multi-model consensus confidence of "
+                f"<strong class=\"verdict-rate\">{cur['mean_conf']}%</strong>."
+            )
+
         st.markdown(f"""
         <div class="{verdict_class}">
             <div class="verdict-single-line">
                 <span class="{verdict_title_class}">OVERALL RESULT: {verdict} AGAINST CANCER</span>
-                <span class="verdict-desc">
-                    <b>{cur['name']}</b> is predicted to be <b>{verdict}</b> with a multi-model consensus confidence of
-                    <strong class="verdict-rate">{cur['mean_conf']}%</strong>.
-                </span>
+                <span class="verdict-desc">{verdict_note}</span>
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -495,6 +511,8 @@ with tab1:
             ext_cid = f"CID {ext['pubchem_cid']}" if ext.get("pubchem_cid") else "N/A"
             ext_phase = ext.get("clinical_phase_label", "Preclinical / Unindexed")
             ext_assays = f"{ext['bioactivity_count']:,}" if ext.get("bioactivity_count") is not None else "N/A"
+            ext_potent = f"{ext['potent_bioactivity_count']:,}" if ext.get("potent_bioactivity_count") is not None else "N/A"
+            ext_moa = ext.get("mechanism_of_action") or "Not recorded in ChEMBL"
             st.markdown(f"""
             <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-left:4px solid #0284C7;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12.5px;color:#334155;">
                 <b style="color:#0F172A;">External Repository Reference (ChEMBL / PubChem):</b>
@@ -502,7 +520,8 @@ with tab1:
                 <b>ChEMBL ID:</b> <code>{ext_chembl}</code> &bull;
                 <b>PubChem:</b> {ext_cid} &bull;
                 <b>Clinical Phase:</b> {ext_phase} &bull;
-                <b>ChEMBL Bioactivities:</b> {ext_assays}
+                <b>Potent Assays (pChEMBL &ge; 6.0):</b> {ext_potent} / {ext_assays}<br/>
+                <b style="color:#0F172A;">Mechanism of Action:</b> {ext_moa}
             </div>
             """, unsafe_allow_html=True)
         else:

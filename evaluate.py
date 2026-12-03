@@ -41,8 +41,9 @@ from sklearn.svm import SVC
 from sklearn.ensemble import RandomForestClassifier
 import joblib
 
-from core.chemistry import generate_morgan_fingerprint
+from core.chemistry import generate_hybrid_feature_vector
 from core.models import (
+    build_hybrid_svm_pipeline,
     build_qsvm_pipeline,
     subsample_balanced_for_qsvm,
     CLEANED_CSV_PATH,
@@ -92,14 +93,14 @@ def curate_and_featurize_dataset(
     for canon_smi, vals in grouped_labels.items():
         agg_label = 1 if float(np.median(vals)) >= 0.5 else 0
         mol = mol_cache[canon_smi]
-        arr = generate_morgan_fingerprint(mol, radius=2, n_bits=2048, use_chirality=False)
+        arr = generate_hybrid_feature_vector(mol)
 
         chembl_ids.append(first_id[canon_smi])
         canonical_smiles.append(canon_smi)
         fp_rows.append(arr)
         labels.append(agg_label)
 
-    return chembl_ids, canonical_smiles, np.array(fp_rows, dtype=np.int32), np.array(labels, dtype=int)
+    return chembl_ids, canonical_smiles, np.array(fp_rows, dtype=np.float32), np.array(labels, dtype=int)
 
 
 def calculate_metrics_dict(
@@ -215,11 +216,8 @@ def evaluate_split(
     Trains native Classical SVM, Random Forest, and 6-qubit QSVM on full 2048-bit
     Morgan fingerprints and evaluates on X_test/y_test using standard 0.50 boundary.
     """
-    # 1. Classical SVM (RBF)
-    svm = SVC(
-        kernel="rbf", C=10.0, gamma="scale",
-        class_weight="balanced", probability=True, random_state=seed
-    )
+    # 1. Classical SVM (Tanimoto + RBF Hybrid Kernel)
+    svm = build_hybrid_svm_pipeline(C=10.0, random_state=seed)
     svm.fit(X_train, y_train)
     svm_dec = svm.decision_function(X_test)
     svm_prob = 1.0 / (1.0 + np.exp(-1.5 * svm_dec))
@@ -236,8 +234,8 @@ def evaluate_split(
     rf_pred = (rf_prob >= 0.50).astype(int)
     rf_metrics = calculate_metrics_dict(y_test, rf_pred, rf_prob)
 
-    # 3. Quantum SVM (PCA(6) -> MinMax(0, pi) -> ZZFeatureMap Fidelity Kernel)
-    X_q_sub, y_q_sub = subsample_balanced_for_qsvm(X_train, y_train, max_samples=500, random_state=seed)
+    # 3. Quantum SVM (StandardScaler -> PCA(6) -> MinMax(0, pi) -> ZZFeatureMap Fidelity Kernel)
+    X_q_sub, y_q_sub = subsample_balanced_for_qsvm(X_train, y_train, max_samples=400, random_state=seed)
     qsvm = build_qsvm_pipeline(C=1.0, n_qubits=6, reps=2, entanglement="linear", random_state=seed)
     qsvm.fit(X_q_sub, y_q_sub)
     qsvm_dec = qsvm.decision_function(X_test)
@@ -327,7 +325,7 @@ def run_evaluation(
         X_tr_cv, y_tr_cv = X[tr_cv], y[tr_cv]
         X_val_cv, y_val_cv = X[val_cv], y[val_cv]
 
-        svm_cv = SVC(kernel="rbf", C=10.0, gamma="scale", class_weight="balanced", probability=True, random_state=42)
+        svm_cv = build_hybrid_svm_pipeline(C=10.0, random_state=42)
         svm_cv.fit(X_tr_cv, y_tr_cv)
         s_dec = svm_cv.decision_function(X_val_cv)
         s_prob = 1.0 / (1.0 + np.exp(-1.5 * s_dec))
@@ -344,7 +342,7 @@ def run_evaluation(
         oof_preds["rf"]["pred"][val_cv] = r_pred
         fold_metrics["rf"].append(calculate_metrics_dict(y_val_cv, r_pred, r_prob))
 
-        X_q_sub, y_q_sub = subsample_balanced_for_qsvm(X_tr_cv, y_tr_cv, max_samples=500, random_state=42)
+        X_q_sub, y_q_sub = subsample_balanced_for_qsvm(X_tr_cv, y_tr_cv, max_samples=400, random_state=42)
         qsvm_cv = build_qsvm_pipeline(C=1.0, n_qubits=6, reps=2, entanglement="linear", random_state=42)
         qsvm_cv.fit(X_q_sub, y_q_sub)
         q_dec = qsvm_cv.decision_function(X_val_cv)
@@ -459,7 +457,7 @@ def run_evaluation(
 
     if save_models:
         cache_payload = {
-            "format": "native_2048_v1",
+            "format": "hybrid_527_v1",
             "svm": models_to_save["svm"],
             "rf": models_to_save["rf"],
             "qsvm": models_to_save["qsvm"]

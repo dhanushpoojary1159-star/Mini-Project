@@ -26,7 +26,7 @@ os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "matplotlib_qml
 os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
 
 from rdkit import Chem, RDLogger
-from rdkit.Chem import Descriptors, AllChem, QED, DataStructs, rdMolDescriptors
+from rdkit.Chem import Descriptors, AllChem, QED, DataStructs, rdMolDescriptors, GraphDescriptors
 from rdkit.Chem.Draw import rdMolDraw2D
 from PIL import Image
 
@@ -417,6 +417,57 @@ def generate_morgan_fingerprint(
     return arr
 
 
+HYBRID_FP_BITS = 512
+HYBRID_DESCRIPTOR_NAMES = [
+    "MolWt", "MolLogP", "TPSA", "NumHDonors", "NumHAcceptors",
+    "NumRotatableBonds", "NumAromaticRings", "NumAliphaticRings",
+    "FractionCSP3", "BertzCT", "LabuteASA", "BalabanJ", "Kappa1", "Chi0v", "qed"
+]
+
+
+def extract_15_rdkit_descriptors(mol: Chem.Mol) -> np.ndarray:
+    """
+    Extracts 15 continuous RDKit physicochemical and topological descriptors:
+    MolWt, MolLogP, TPSA, NumHDonors, NumHAcceptors, NumRotatableBonds,
+    NumAromaticRings, NumAliphaticRings, FractionCSP3, BertzCT, LabuteASA,
+    BalabanJ, Kappa1, Chi0v, qed.
+    """
+    if mol is None:
+        return np.zeros((15,), dtype=np.float32)
+
+    vals = [
+        float(Descriptors.MolWt(mol)),
+        float(Descriptors.MolLogP(mol)),
+        float(rdMolDescriptors.CalcTPSA(mol)),
+        float(rdMolDescriptors.CalcNumHBD(mol)),
+        float(rdMolDescriptors.CalcNumHBA(mol)),
+        float(rdMolDescriptors.CalcNumRotatableBonds(mol)),
+        float(rdMolDescriptors.CalcNumAromaticRings(mol)),
+        float(rdMolDescriptors.CalcNumAliphaticRings(mol)),
+        float(rdMolDescriptors.CalcFractionCSP3(mol)),
+        float(GraphDescriptors.BertzCT(mol)),
+        float(rdMolDescriptors.CalcLabuteASA(mol)),
+        float(GraphDescriptors.BalabanJ(mol)),
+        float(GraphDescriptors.Kappa1(mol)),
+        float(GraphDescriptors.Chi0v(mol)),
+        float(QED.qed(mol)),
+    ]
+    arr = np.array(vals, dtype=np.float32)
+    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
+
+
+def generate_hybrid_feature_vector(mol: Chem.Mol) -> np.ndarray:
+    """
+    Builds the 527-dimensional hybrid molecular feature vector:
+    [512-bit folded Morgan fingerprint (radius=2) | 15 RDKit continuous descriptors].
+    """
+    if mol is None:
+        return np.zeros((HYBRID_FP_BITS + 15,), dtype=np.float32)
+    fp_512 = generate_morgan_fingerprint(mol, radius=2, n_bits=HYBRID_FP_BITS, use_chirality=False).astype(np.float32)
+    desc_15 = extract_15_rdkit_descriptors(mol)
+    return np.concatenate([fp_512, desc_15], axis=0)
+
+
 def generate_2d_structure_image_bytes(mol: Chem.Mol, width: int = 380, height: int = 320) -> bytes:
     """Renders high-resolution 2D chemical structure diagram as PNG image bytes."""
     drawer = rdMolDraw2D.MolDraw2DCairo(width, height)
@@ -649,11 +700,21 @@ def _format_clinical_phase(max_phase: Any) -> str:
         return "Preclinical / Unindexed"
 
 
+ONCOLOGY_MECH_KEYWORDS = (
+    "egfr", "erbb", "her2", "parp", "vegfr", "bcr-abl", "abl1", "braf", "raf",
+    "cdk", "tubulin", "microtubule", "topoisomerase", "retinoid", "rxr", "rar",
+    "estrogen receptor", "androgen receptor", "aromatase", "dihydrofolate",
+    "thymidylate", "proteasome", "hdac", "histone deacetylase", "bcl-2", "alk",
+    "flt3", "btk", "mek", "mtor", "pi3k", "akt", "pdgfr", "kit", "ret",
+    "antineoplastic", "apoptosis", "checkpoint", "poly [adp-ribose]"
+)
+
+
 def fetch_external_compound_intel(smiles: str) -> Dict[str, Any]:
     """
     Fault-tolerant live chemical intelligence lookup using official PubChem PUG-REST
-    and ChEMBL REST APIs (timeout=4s, graceful offline fallback).
-    Strictly informational: never used as ML model input features.
+    and ChEMBL REST APIs (/molecule.json, /mechanism.json, /activity.json?pchembl_value__gte=6.0).
+    Strictly informational / calibration-aware: never used as ML training features.
     """
     fallback = {
         "found": False,
@@ -665,6 +726,9 @@ def fetch_external_compound_intel(smiles: str) -> Dict[str, Any]:
         "max_phase": None,
         "clinical_phase_label": "Preclinical / Unindexed",
         "bioactivity_count": None,
+        "potent_bioactivity_count": None,
+        "mechanism_of_action": None,
+        "has_oncology_evidence": False,
         "source_status": "Novel / Unindexed Structure — Pure Computational Screening"
     }
     if requests is None or not smiles or not str(smiles).strip():
@@ -684,6 +748,8 @@ def fetch_external_compound_intel(smiles: str) -> Dict[str, Any]:
     chembl_id = None
     max_phase = None
     bioactivity_count = None
+    potent_bioactivity_count = None
+    mechanisms: List[str] = []
 
     # 1. PubChem PUG-REST POST lookup
     try:
@@ -725,12 +791,11 @@ def fetch_external_compound_intel(smiles: str) -> Dict[str, Any]:
     except Exception:
         pass
 
-    # 3. ChEMBL bioactivity assay count lookup
+    # 3. ChEMBL bioactivity counts (total and potent pChEMBL >= 6.0) + mechanism of action
     if chembl_id:
         try:
-            act_url = "https://www.ebi.ac.uk/chembl/api/data/activity.json"
             resp = requests.get(
-                act_url,
+                "https://www.ebi.ac.uk/chembl/api/data/activity.json",
                 params={"molecule_chembl_id": chembl_id, "limit": 1},
                 headers={"Accept": "application/json"},
                 timeout=4
@@ -740,9 +805,42 @@ def fetch_external_compound_intel(smiles: str) -> Dict[str, Any]:
         except Exception:
             pass
 
+        try:
+            resp_pot = requests.get(
+                "https://www.ebi.ac.uk/chembl/api/data/activity.json",
+                params={"molecule_chembl_id": chembl_id, "pchembl_value__gte": 6.0, "limit": 5},
+                headers={"Accept": "application/json"},
+                timeout=4
+            )
+            if resp_pot.status_code == 200:
+                potent_bioactivity_count = resp_pot.json().get("page_meta", {}).get("total_count")
+        except Exception:
+            pass
+
+        try:
+            resp_mech = requests.get(
+                "https://www.ebi.ac.uk/chembl/api/data/mechanism.json",
+                params={"molecule_chembl_id": chembl_id, "limit": 5},
+                headers={"Accept": "application/json"},
+                timeout=4
+            )
+            if resp_mech.status_code == 200:
+                for m_item in resp_mech.json().get("mechanisms", []):
+                    moa = m_item.get("mechanism_of_action")
+                    if moa and moa not in mechanisms:
+                        mechanisms.append(moa)
+        except Exception:
+            pass
+
     found = bool(pubchem_cid is not None or chembl_id is not None)
     if not found:
         return fallback
+
+    moa_str = "; ".join(mechanisms[:2]) if mechanisms else None
+    moa_lower = (moa_str or "").lower()
+    has_oncology_mech = any(kw in moa_lower for kw in ONCOLOGY_MECH_KEYWORDS)
+    has_potency = (potent_bioactivity_count is not None and int(potent_bioactivity_count) >= 1)
+    has_oncology_evidence = bool(has_oncology_mech and (has_potency or (max_phase is not None and float(max_phase) >= 1.0)))
 
     return {
         "found": True,
@@ -754,5 +852,8 @@ def fetch_external_compound_intel(smiles: str) -> Dict[str, Any]:
         "max_phase": max_phase,
         "clinical_phase_label": _format_clinical_phase(max_phase),
         "bioactivity_count": bioactivity_count,
+        "potent_bioactivity_count": potent_bioactivity_count,
+        "mechanism_of_action": moa_str,
+        "has_oncology_evidence": has_oncology_evidence,
         "source_status": "Resolved via PubChem / ChEMBL"
     }

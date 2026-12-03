@@ -131,7 +131,7 @@ def predict_compound(req: PredictionRequest):
     structure_img_b64 = generate_2d_structure_base64(mol, width=320, height=280)
 
     # 3. Model Inference, Applicability Domain & External Reference Lookup
-    predictions = model_manager.predict_fingerprint(fp, model_key=model_choice)
+    predictions = model_manager.predict_molecule(mol, model_key=model_choice)
     ad_status = model_manager.check_applicability_domain(fp, threshold=0.35)
     ext_intel = fetch_external_compound_intel(canonical_smi)
 
@@ -204,7 +204,7 @@ def batch_predict_compounds(req: BatchPredictionRequest):
 
         props = get_molecular_properties(mol)
         fp = generate_morgan_fingerprint(mol)
-        preds = model_manager.predict_fingerprint(fp, model_key=model_choice)
+        preds = model_manager.predict_molecule(mol, model_key=model_choice)
         ad_status = model_manager.check_applicability_domain(fp, threshold=0.35)
         rec = rag_engine.add_inference_record(
             smiles=canonical_smi,
@@ -284,7 +284,7 @@ def export_screening_pdf(req: PDFExportRequest):
     canonical_smi = details.get("canonical_smiles", req.smiles)
     props = get_molecular_properties(mol)
     fp = generate_morgan_fingerprint(mol)
-    preds = model_manager.predict_fingerprint(fp, model_key="all")
+    preds = model_manager.predict_molecule(mol, model_key="all")
     ad_status = model_manager.check_applicability_domain(fp, threshold=0.35)
     ext_intel = fetch_external_compound_intel(canonical_smi)
 

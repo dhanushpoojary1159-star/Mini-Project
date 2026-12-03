@@ -1,10 +1,10 @@
 """
 Quantum Cancer Therapeutics Discovery - Machine Learning & Quantum Models Module
 Implements:
-1. Classical Support Vector Machine (SVM: RBF, C=10, class_weight='balanced', probability=True)
-2. Random Forest Ensemble Classifier (300 trees, max_depth=None, class_weight='balanced')
-3. Quantum Support Vector Machine (QSVM: PCA(6) -> MinMaxScaler(0, pi) -> 6-Qubit ZZFeatureMap Fidelity Kernel)
-4. Dynamic benchmark metrics loader from real cross-validation & stratified split evaluations (data/metrics.json)
+1. Classical SVM with Tanimoto (512-bit Morgan) + RBF (15 RDKit Descriptors) Hybrid Kernel
+2. Random Forest Ensemble Classifier on 527-dim Hybrid Features (class_weight='balanced')
+3. Quantum Support Vector Machine (QSVM: StandardScaler -> PCA(6) -> MinMaxScaler(0, pi) -> 6-Qubit ZZFeatureMap)
+4. Dynamic benchmark metrics loader (data/metrics.json) & Applicability Domain Tanimoto check
 """
 
 import os
@@ -15,26 +15,25 @@ import warnings
 from typing import Dict, Any, List, Optional, Tuple
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.base import BaseEstimator, ClassifierMixin, TransformerMixin
 from sklearn.svm import SVC
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.decomposition import PCA
-from sklearn.preprocessing import MinMaxScaler
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
 from sklearn.pipeline import Pipeline
 import joblib
 
-# Suppress sklearn/runtime deprecation warnings for clean output
 warnings.filterwarnings('ignore')
 os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "matplotlib_qml")
 os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
 
-# Attempt PennyLane import for Quantum Kernel simulation
 try:
     import pennylane as qml
     PENNYLANE_AVAILABLE = True
 except ImportError:
     PENNYLANE_AVAILABLE = False
 
+from core.chemistry import HYBRID_FP_BITS, generate_hybrid_feature_vector
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 CLEANED_CSV_PATH = os.path.join(DATA_DIR, "cleaned_dataset.csv")
@@ -44,10 +43,7 @@ METRICS_JSON_PATH = os.path.join(DATA_DIR, "metrics.json")
 
 
 def load_benchmark_metrics() -> Dict[str, Any]:
-    """
-    Dynamically loads real cross-validation and hold-out split benchmark metrics from data/metrics.json.
-    Ensures zero hardcoded metrics are served to the user or API.
-    """
+    """Dynamically loads real cross-validation and hold-out split benchmark metrics from data/metrics.json."""
     if os.path.exists(METRICS_JSON_PATH):
         try:
             with open(METRICS_JSON_PATH, "r", encoding="utf-8") as f:
@@ -63,7 +59,7 @@ def load_benchmark_metrics() -> Dict[str, Any]:
                         "name": m.get("name", k.upper()),
                         "short_name": m.get("short_name", k.upper()),
                         "category": m.get("category", "Predictive Model"),
-                        "feature_space": m.get("feature_space", "2048-bit Morgan Fingerprints"),
+                        "feature_space": m.get("feature_space", "512-bit Morgan + 15 RDKit Descriptors"),
                         "accuracy": cv.get("accuracy", 0.0),
                         "precision": cv.get("precision", 0.0),
                         "recall": cv.get("recall", 0.0),
@@ -77,8 +73,7 @@ def load_benchmark_metrics() -> Dict[str, Any]:
                         "fold_statistics": m.get("fold_statistics", {}),
                         "description": (
                             f"Evaluated via Stratified 5-Fold CV "
-                            f"(Acc: {cv.get('accuracy', 0.0)*100:.1f}%, F1: {cv.get('f1_score', 0.0):.3f}, ROC-AUC: {cv.get('roc_auc', 0.0):.3f}) "
-                            f"and 80/20 Stratified Hold-Out Split (Acc: {scf.get('accuracy', 0.0)*100:.1f}%)."
+                            f"(Acc: {cv.get('accuracy', 0.0)*100:.1f}%, F1: {cv.get('f1_score', 0.0):.3f}, ROC-AUC: {cv.get('roc_auc', 0.0):.3f})"
                         )
                     }
             if metrics_dict:
@@ -88,65 +83,147 @@ def load_benchmark_metrics() -> Dict[str, Any]:
 
     return {
         "svm": {
-            "name": "Classical Support Vector Machine (SVM)",
+            "name": "Classical Support Vector Machine (Tanimoto/RBF Hybrid)",
             "short_name": "Classical SVM",
             "category": "Classical Baseline",
-            "feature_space": "2048-bit Morgan Fingerprints (RBF Kernel)",
-            "accuracy": 0.0,
-            "precision": 0.0,
-            "recall": 0.0,
-            "f1_score": 0.0,
-            "mcc": 0.0,
-            "balanced_accuracy": 0.0,
-            "pr_auc": 0.0,
-            "roc_auc": 0.0,
+            "feature_space": "512-bit Morgan + 15 RDKit Descriptors (Tanimoto/RBF Hybrid)",
+            "accuracy": 0.0, "precision": 0.0, "recall": 0.0, "f1_score": 0.0,
+            "mcc": 0.0, "balanced_accuracy": 0.0, "pr_auc": 0.0, "roc_auc": 0.0,
             "confusion_matrix": {"tn": 0, "fp": 0, "fn": 0, "tp": 0},
-            "scaffold_test": {},
-            "description": "Run evaluate.py to generate live real benchmark metrics."
+            "scaffold_test": {}, "description": "Run evaluate.py to generate live metrics."
         },
         "rf": {
             "name": "Random Forest Ensemble Classifier",
             "short_name": "Random Forest",
             "category": "Ensemble Classifier",
-            "feature_space": "2048-bit Morgan Fingerprints (300 Trees)",
-            "accuracy": 0.0,
-            "precision": 0.0,
-            "recall": 0.0,
-            "f1_score": 0.0,
-            "mcc": 0.0,
-            "balanced_accuracy": 0.0,
-            "pr_auc": 0.0,
-            "roc_auc": 0.0,
+            "feature_space": "512-bit Morgan + 15 RDKit Descriptors (300 Trees)",
+            "accuracy": 0.0, "precision": 0.0, "recall": 0.0, "f1_score": 0.0,
+            "mcc": 0.0, "balanced_accuracy": 0.0, "pr_auc": 0.0, "roc_auc": 0.0,
             "confusion_matrix": {"tn": 0, "fp": 0, "fn": 0, "tp": 0},
-            "scaffold_test": {},
-            "description": "Run evaluate.py to generate live real benchmark metrics."
+            "scaffold_test": {}, "description": "Run evaluate.py to generate live metrics."
         },
         "qsvm": {
             "name": "Quantum Support Vector Machine (QSVM)",
             "short_name": "QSVM (Quantum)",
             "category": "Quantum Enhanced ML",
-            "feature_space": "6-Qubit ZZFeatureMap (reps=2, linear, 64-D Hilbert Space)",
-            "accuracy": 0.0,
-            "precision": 0.0,
-            "recall": 0.0,
-            "f1_score": 0.0,
-            "mcc": 0.0,
-            "balanced_accuracy": 0.0,
-            "pr_auc": 0.0,
-            "roc_auc": 0.0,
+            "feature_space": "6-Qubit ZZFeatureMap (527-D Hybrid -> PCA(6) -> 64-D Hilbert Space)",
+            "accuracy": 0.0, "precision": 0.0, "recall": 0.0, "f1_score": 0.0,
+            "mcc": 0.0, "balanced_accuracy": 0.0, "pr_auc": 0.0, "roc_auc": 0.0,
             "confusion_matrix": {"tn": 0, "fp": 0, "fn": 0, "tp": 0},
-            "scaffold_test": {},
-            "description": "Run evaluate.py to generate live real benchmark metrics."
+            "scaffold_test": {}, "description": "Run evaluate.py to generate live metrics."
         }
     }
+
+
+class HybridDescriptorScaler(BaseEstimator, TransformerMixin):
+    """
+    Fits StandardScaler strictly on the continuous descriptor tail (columns >= fp_bits)
+    while leaving the binary Morgan fingerprint bits unchanged.
+    """
+    def __init__(self, fp_bits: int = HYBRID_FP_BITS):
+        self.fp_bits = fp_bits
+
+    def fit(self, X: np.ndarray, y=None):
+        X_arr = np.asarray(X, dtype=np.float32)
+        self.scaler_ = StandardScaler()
+        self.scaler_.fit(X_arr[:, self.fp_bits:])
+        return self
+
+    def transform(self, X: np.ndarray) -> np.ndarray:
+        X_arr = np.asarray(X, dtype=np.float32).copy()
+        X_arr[:, self.fp_bits:] = self.scaler_.transform(X_arr[:, self.fp_bits:])
+        return X_arr
+
+
+class TanimotoRBFHybridSVC(BaseEstimator, ClassifierMixin):
+    """
+    Classical SVM using a Tanimoto (binary Morgan bits) + RBF (standardized 15 RDKit descriptors)
+    hybrid kernel: K(x, z) = w_fp * Tanimoto(x_fp, z_fp) + (1 - w_fp) * RBF(x_desc, z_desc).
+    """
+    def __init__(
+        self,
+        C: float = 10.0,
+        fp_bits: int = HYBRID_FP_BITS,
+        fp_weight: float = 0.5,
+        gamma: Optional[float] = None,
+        class_weight: str = "balanced",
+        probability: bool = True,
+        random_state: int = 42
+    ):
+        self.C = C
+        self.fp_bits = fp_bits
+        self.fp_weight = fp_weight
+        self.gamma = gamma
+        self.class_weight = class_weight
+        self.probability = probability
+        self.random_state = random_state
+
+    def _compute_hybrid_kernel(self, X_A: np.ndarray, X_B: np.ndarray) -> np.ndarray:
+        A_fp = (X_A[:, :self.fp_bits] > 0).astype(np.float32)
+        B_fp = (X_B[:, :self.fp_bits] > 0).astype(np.float32)
+
+        inter = A_fp @ B_fp.T
+        sum_a = A_fp.sum(axis=1, keepdims=True)
+        sum_b = B_fp.sum(axis=1, keepdims=True).T
+        denom = np.maximum(1.0, sum_a + sum_b - inter)
+        K_tan = inter / denom
+
+        A_desc = X_A[:, self.fp_bits:].astype(np.float32)
+        B_desc = X_B[:, self.fp_bits:].astype(np.float32)
+        n_desc = max(1, A_desc.shape[1])
+        gamma = self.gamma if self.gamma is not None else (1.0 / n_desc)
+        sq_dists = (
+            np.sum(A_desc ** 2, axis=1, keepdims=True)
+            + np.sum(B_desc ** 2, axis=1, keepdims=True).T
+            - 2.0 * (A_desc @ B_desc.T)
+        )
+        sq_dists = np.maximum(0.0, sq_dists)
+        K_rbf = np.exp(-gamma * sq_dists)
+
+        return self.fp_weight * K_tan + (1.0 - self.fp_weight) * K_rbf
+
+    def fit(self, X: np.ndarray, y: np.ndarray):
+        self.X_train_ = np.asarray(X, dtype=np.float32)
+        self.classes_ = np.unique(y)
+        K_train = self._compute_hybrid_kernel(self.X_train_, self.X_train_)
+        self.svc_ = SVC(
+            kernel="precomputed",
+            C=self.C,
+            class_weight=self.class_weight,
+            probability=self.probability,
+            random_state=self.random_state
+        )
+        self.svc_.fit(K_train, y)
+        return self
+
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        K_test = self._compute_hybrid_kernel(np.asarray(X, dtype=np.float32), self.X_train_)
+        return self.svc_.predict_proba(K_test)
+
+    def decision_function(self, X: np.ndarray) -> np.ndarray:
+        K_test = self._compute_hybrid_kernel(np.asarray(X, dtype=np.float32), self.X_train_)
+        return self.svc_.decision_function(K_test)
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        K_test = self._compute_hybrid_kernel(np.asarray(X, dtype=np.float32), self.X_train_)
+        return self.svc_.predict(K_test)
+
+
+def build_hybrid_svm_pipeline(C: float = 10.0, random_state: int = 42) -> Pipeline:
+    """Constructs Classical SVM pipeline with Tanimoto/RBF hybrid kernel."""
+    return Pipeline([
+        ("desc_scaler", HybridDescriptorScaler(fp_bits=HYBRID_FP_BITS)),
+        ("svm", TanimotoRBFHybridSVC(
+            C=C, fp_bits=HYBRID_FP_BITS, fp_weight=0.5,
+            class_weight="balanced", probability=True, random_state=random_state
+        ))
+    ])
 
 
 class QuantumKernelSimulator:
     """
     Quantum Feature Map and Fidelity Kernel Simulator using PennyLane.
-    Implements ZZFeatureMap(feature_dimension=n_qubits, reps=2, entanglement='linear'):
-    |Phi(x)> = U_Phi(x) |0...0>
-    K(x, z) = |<Phi(x)|Phi(z)>|^2
+    Implements ZZFeatureMap(feature_dimension=n_qubits, reps=2, entanglement='linear').
     """
     def __init__(self, n_qubits: int = 6, reps: int = 2, entanglement: str = "linear"):
         self.n_qubits = n_qubits
@@ -187,11 +264,7 @@ class QuantumKernelSimulator:
         self.circuit = _circuit
 
     def __getstate__(self):
-        return {
-            "n_qubits": self.n_qubits,
-            "reps": self.reps,
-            "entanglement": self.entanglement
-        }
+        return {"n_qubits": self.n_qubits, "reps": self.reps, "entanglement": self.entanglement}
 
     def __setstate__(self, state):
         self.n_qubits = state.get("n_qubits", 6)
@@ -200,23 +273,18 @@ class QuantumKernelSimulator:
         self._init_qnode()
 
     def compute_quantum_state(self, x_nd: np.ndarray) -> np.ndarray:
-        """Computes 2^n_qubits dimensional quantum complex statevector."""
         if PENNYLANE_AVAILABLE and self.circuit is not None:
             return np.array(self.circuit(x_nd), dtype=np.complex128)
         angles = np.asarray(x_nd, dtype=float)
-        cosines, sines = np.cos(angles), np.sin(angles)
         state = np.array([1.0], dtype=np.complex128)
-        for c, s in zip(cosines, sines):
+        for c, s in zip(np.cos(angles), np.sin(angles)):
             state = np.kron(state, np.array([c, s], dtype=np.complex128))
         return state
 
     def compute_quantum_states(self, X: np.ndarray) -> np.ndarray:
-        """Computes quantum statevectors for a batch of feature vectors."""
-        states = [self.compute_quantum_state(x) for x in X]
-        return np.array(states, dtype=np.complex128)
+        return np.array([self.compute_quantum_state(x) for x in X], dtype=np.complex128)
 
     def compute_kernel_matrix(self, X_A: np.ndarray, X_B: np.ndarray) -> np.ndarray:
-        """Computes the pairwise Quantum Kernel Matrix K_ij = |<Phi(x_i)|Phi(z_j)>|^2."""
         states_A = self.compute_quantum_states(X_A)
         states_B = states_A if X_A is X_B else self.compute_quantum_states(X_B)
         overlaps = np.dot(states_A, states_B.conj().T)
@@ -224,10 +292,7 @@ class QuantumKernelSimulator:
 
 
 class QuantumKernelSVC(BaseEstimator, ClassifierMixin):
-    """
-    Scikit-learn compatible SVC using a precomputed PennyLane ZZFeatureMap fidelity kernel
-    with native probability=True support.
-    """
+    """Scikit-learn compatible SVC using a precomputed PennyLane ZZFeatureMap fidelity kernel."""
     def __init__(
         self,
         C: float = 1.0,
@@ -250,38 +315,29 @@ class QuantumKernelSVC(BaseEstimator, ClassifierMixin):
         self.X_train_ = np.asarray(X, dtype=float)
         self.classes_ = np.unique(y)
         self.kernel_sim_ = QuantumKernelSimulator(
-            n_qubits=self.n_qubits,
-            reps=self.reps,
-            entanglement=self.entanglement
+            n_qubits=self.n_qubits, reps=self.reps, entanglement=self.entanglement
         )
         K_train = self.kernel_sim_.compute_kernel_matrix(self.X_train_, self.X_train_)
         self.svc_ = SVC(
-            kernel="precomputed",
-            C=self.C,
-            class_weight=self.class_weight,
-            probability=self.probability,
-            random_state=self.random_state
+            kernel="precomputed", C=self.C, class_weight=self.class_weight,
+            probability=self.probability, random_state=self.random_state
         )
         self.svc_.fit(K_train, y)
         return self
 
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
-        X_arr = np.asarray(X, dtype=float)
-        K_test = self.kernel_sim_.compute_kernel_matrix(X_arr, self.X_train_)
+        K_test = self.kernel_sim_.compute_kernel_matrix(np.asarray(X, dtype=float), self.X_train_)
         return self.svc_.predict_proba(K_test)
 
     def decision_function(self, X: np.ndarray) -> np.ndarray:
-        X_arr = np.asarray(X, dtype=float)
-        K_test = self.kernel_sim_.compute_kernel_matrix(X_arr, self.X_train_)
+        K_test = self.kernel_sim_.compute_kernel_matrix(np.asarray(X, dtype=float), self.X_train_)
         return self.svc_.decision_function(K_test)
 
     def predict(self, X: np.ndarray) -> np.ndarray:
-        X_arr = np.asarray(X, dtype=float)
-        K_test = self.kernel_sim_.compute_kernel_matrix(X_arr, self.X_train_)
+        K_test = self.kernel_sim_.compute_kernel_matrix(np.asarray(X, dtype=float), self.X_train_)
         return self.svc_.predict(K_test)
 
     def get_mean_fidelity(self, X: np.ndarray) -> float:
-        """Returns mean quantum state fidelity between X and the training support vectors."""
         X_arr = np.asarray(X, dtype=float)
         sv = self.X_train_[self.svc_.support_]
         K_sv = self.kernel_sim_.compute_kernel_matrix(X_arr, sv)
@@ -295,21 +351,14 @@ def build_qsvm_pipeline(
     entanglement: str = "linear",
     random_state: int = 42
 ) -> Pipeline:
-    """
-    Constructs QSVM pipeline:
-    PCA(n_components=6) -> MinMaxScaler(0, pi) -> QuantumKernelSVC(probability=True).
-    """
+    """StandardScaler -> PCA(6) -> MinMaxScaler(0, pi) -> QuantumKernelSVC(probability=True)."""
     return Pipeline([
+        ("standard_scaler", StandardScaler()),
         ("pca", PCA(n_components=n_qubits, random_state=random_state)),
         ("minmax_scaler", MinMaxScaler(feature_range=(0.0, np.pi))),
         ("qsvm", QuantumKernelSVC(
-            C=C,
-            n_qubits=n_qubits,
-            reps=reps,
-            entanglement=entanglement,
-            class_weight="balanced",
-            probability=True,
-            random_state=random_state
+            C=C, n_qubits=n_qubits, reps=reps, entanglement=entanglement,
+            class_weight="balanced", probability=True, random_state=random_state
         ))
     ])
 
@@ -317,39 +366,34 @@ def build_qsvm_pipeline(
 def subsample_balanced_for_qsvm(
     X: np.ndarray,
     y: np.ndarray,
-    max_samples: int = 500,
+    max_samples: int = 400,
     random_state: int = 42
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """
-    Subsamples up to max_samples (400-600) balanced training compounds specifically for
-    QSVM kernel matrix computation while keeping the full training set for Classical SVM and RF.
-    """
+    """Subsamples up to max_samples balanced training compounds for QSVM kernel computation."""
     if len(y) <= max_samples:
         return X, y
-
     rng = np.random.RandomState(random_state)
     pos_idx = np.where(y == 1)[0]
     neg_idx = np.where(y == 0)[0]
-
     n_pos = min(len(pos_idx), max_samples // 2)
     n_neg = min(len(neg_idx), max_samples - n_pos)
-
-    sel_pos = rng.choice(pos_idx, size=n_pos, replace=False)
-    sel_neg = rng.choice(neg_idx, size=n_neg, replace=False)
-    selected = np.concatenate([sel_pos, sel_neg])
-    rng.shuffle(selected)
-    return X[selected], y[selected]
+    sel = np.concatenate([
+        rng.choice(pos_idx, size=n_pos, replace=False),
+        rng.choice(neg_idx, size=n_neg, replace=False)
+    ])
+    rng.shuffle(sel)
+    return X[sel], y[sel]
 
 
 class CancerDiscoveryModelManager:
     """
-    Manages loading, persistence, and native inference on full 2048-bit Morgan fingerprints:
-    - Classical SVM: SVC(kernel='rbf', C=10, gamma='scale', class_weight='balanced', probability=True)
-    - Random Forest: RandomForestClassifier(n_estimators=300, max_depth=None, class_weight='balanced')
-    - Quantum SVM: Pipeline(PCA(6) -> MinMaxScaler(0, pi) -> QuantumKernelSVC(C=1.0, probability=True))
+    Manages loading, persistence, and hybrid 527-D inference:
+    - Classical SVM: Tanimoto (512-bit Morgan) + RBF (15 RDKit Descriptors) Hybrid Kernel
+    - Random Forest: 300 Trees on 527-D Hybrid Features (class_weight='balanced')
+    - Quantum SVM: 6-Qubit ZZFeatureMap Pipeline on 527-D Hybrid Features
     """
     def __init__(self):
-        self.svm_model: Optional[SVC] = None
+        self.svm_model: Optional[Pipeline] = None
         self.rf_model: Optional[RandomForestClassifier] = None
         self.qsvm_model: Optional[Pipeline] = None
         self.dataset_df: Optional[pd.DataFrame] = None
@@ -360,7 +404,7 @@ class CancerDiscoveryModelManager:
         self.is_initialized = False
 
     def initialize(self):
-        """Loads dataset and prepares or loads trained native 2048-bit models."""
+        """Loads dataset and prepares or loads trained hybrid 527-D models."""
         if self.is_initialized:
             return
 
@@ -377,50 +421,45 @@ class CancerDiscoveryModelManager:
         if os.path.exists(MODEL_CACHE_PATH):
             try:
                 cached = joblib.load(MODEL_CACHE_PATH)
-                if cached.get("format") == "native_2048_v1" and all(k in cached for k in ("svm", "rf", "qsvm")):
+                if cached.get("format") == "hybrid_527_v1" and all(k in cached for k in ("svm", "rf", "qsvm")):
                     self.svm_model = cached["svm"]
                     self.rf_model = cached["rf"]
                     self.qsvm_model = cached["qsvm"]
                     self.is_initialized = True
                     return
             except Exception as e:
-                print(f"[models.py] Warning reloading model cache ({e}); retraining native models...")
+                print(f"[models.py] Warning reloading model cache ({e}); retraining hybrid models...")
 
         self._train_and_cache()
         self.is_initialized = True
 
     def _train_and_cache(self):
-        """Trains native models on full 2048-bit Morgan fingerprints and saves artifact."""
-        from core.chemistry import generate_morgan_fingerprint
+        """Trains hybrid 527-D models on cleaned_dataset.csv and saves artifact."""
         from rdkit import Chem
 
         X_rows, y_rows = [], []
         for _, row in self.dataset_df.iterrows():
             mol = Chem.MolFromSmiles(str(row.get("smiles", "")))
             if mol is not None:
-                X_rows.append(generate_morgan_fingerprint(mol, radius=2, n_bits=2048, use_chirality=False))
+                X_rows.append(generate_hybrid_feature_vector(mol))
                 y_rows.append(int(row["clinical_label"]))
-        X_fp = np.array(X_rows, dtype=np.int32)
+        X_hyb = np.array(X_rows, dtype=np.float32)
         y = np.array(y_rows, dtype=int)
 
-        self.svm_model = SVC(
-            kernel="rbf", C=10.0, gamma="scale",
-            class_weight="balanced", probability=True, random_state=42
-        )
-        self.svm_model.fit(X_fp, y)
+        self.svm_model = build_hybrid_svm_pipeline(C=10.0, random_state=42)
+        self.svm_model.fit(X_hyb, y)
 
         self.rf_model = RandomForestClassifier(
-            n_estimators=300, max_depth=None,
-            class_weight="balanced", random_state=42
+            n_estimators=300, max_depth=None, class_weight="balanced", random_state=42
         )
-        self.rf_model.fit(X_fp, y)
+        self.rf_model.fit(X_hyb, y)
 
-        X_q_sub, y_q_sub = subsample_balanced_for_qsvm(X_fp, y, max_samples=500, random_state=42)
+        X_q_sub, y_q_sub = subsample_balanced_for_qsvm(X_hyb, y, max_samples=400, random_state=42)
         self.qsvm_model = build_qsvm_pipeline(C=1.0, n_qubits=6, reps=2, entanglement="linear", random_state=42)
         self.qsvm_model.fit(X_q_sub, y_q_sub)
 
         cache_data = {
-            "format": "native_2048_v1",
+            "format": "hybrid_527_v1",
             "svm": self.svm_model,
             "rf": self.rf_model,
             "qsvm": self.qsvm_model
@@ -428,24 +467,37 @@ class CancerDiscoveryModelManager:
         joblib.dump(cache_data, MODEL_CACHE_PATH)
 
     def _compute_qsvm_fidelity(self, X: np.ndarray) -> float:
-        """Extracts mean quantum kernel fidelity from the QSVM pipeline."""
         try:
             X_q = self.qsvm_model[:-1].transform(X)
             return self.qsvm_model.named_steps["qsvm"].get_mean_fidelity(X_q)
         except Exception:
             return 0.0
 
+    def _to_hybrid_matrix(self, feature_vec: np.ndarray) -> np.ndarray:
+        """Accepts a 527-D hybrid vector directly, or adapts a 2048-bit legacy vector."""
+        vec = np.asarray(feature_vec, dtype=np.float32).reshape(-1)
+        if len(vec) == HYBRID_FP_BITS + 15:
+            return vec.reshape(1, -1)
+        out = np.zeros((HYBRID_FP_BITS + 15,), dtype=np.float32)
+        n_copy = min(HYBRID_FP_BITS, len(vec))
+        out[:n_copy] = vec[:n_copy]
+        return out.reshape(1, -1)
+
+    def predict_molecule(self, mol, model_key: str = "all") -> Dict[str, Any]:
+        """Runs hybrid 527-D inference directly from an RDKit Mol object."""
+        hybrid_vec = generate_hybrid_feature_vector(mol)
+        return self.predict_fingerprint(hybrid_vec, model_key=model_key)
+
     def predict_fingerprint(self, fp_vector: np.ndarray, model_key: str = "all") -> Dict[str, Any]:
         """
-        Runs native inference on a single 2048-bit Morgan fingerprint vector
-        using standard 0.50 decision boundary.
+        Runs inference on a 527-D hybrid feature vector (or adapts 2048-bit vector).
         Supports model_key: 'svm', 'rf', 'qsvm', or 'all'.
         """
         if not self.is_initialized:
             self.initialize()
 
         metrics = self.get_benchmark_metrics()
-        X = fp_vector.reshape(1, -1)
+        X = self._to_hybrid_matrix(fp_vector)
         results = {}
 
         model_specs = [
@@ -501,9 +553,7 @@ class CancerDiscoveryModelManager:
     def check_applicability_domain(self, fp: np.ndarray, threshold: float = 0.35) -> Dict[str, Any]:
         """
         Computes maximum Tanimoto similarity between the queried 2048-bit Morgan fingerprint
-        and data/morgan_fingerprints_features.csv strictly internally (no dataset rows exposed),
-        using vectorized binary dot products: intersection / (sum_a + sum_b - intersection).
-        Returns {'in_domain': bool(max_sim >= threshold), 'max_similarity': round(float(max_sim), 4)}.
+        and data/morgan_fingerprints_features.csv strictly internally (no dataset rows exposed).
         """
         if not self.is_initialized:
             self.initialize()
@@ -520,6 +570,8 @@ class CancerDiscoveryModelManager:
             self._train_fp_matrix = (fp_df[feature_cols].values > 0).astype(np.float32)
 
         fp_bin = (np.asarray(fp).reshape(-1) > 0).astype(np.float32)
+        if len(fp_bin) != self._train_fp_matrix.shape[1]:
+            return {"in_domain": True, "max_similarity": 0.0}
         intersection = self._train_fp_matrix @ fp_bin
         sum_a = self._train_fp_matrix.sum(axis=1)
         sum_b = float(fp_bin.sum())
@@ -532,46 +584,32 @@ class CancerDiscoveryModelManager:
         }
 
     def get_benchmark_metrics(self) -> Dict[str, Any]:
-        """Returns dynamic evaluation metrics loaded from data/metrics.json."""
         return load_benchmark_metrics()
 
     def get_dataset_summary(self) -> Dict[str, Any]:
-        """Returns statistics on the training ChEMBL dataset."""
         if not self.is_initialized:
             self.initialize()
-
         total = len(self.dataset_df)
         active_count = int((self.dataset_df["clinical_label"] == 1).sum())
-        inactive_count = total - active_count
-        mean_mw = float(self.dataset_df["Molecular Weight"].mean())
-        mean_logp = float(self.dataset_df["AlogP"].mean())
-
         return {
             "total_compounds": total,
             "active_compounds": active_count,
-            "inactive_compounds": inactive_count,
-            "mean_molecular_weight": round(mean_mw, 2),
-            "mean_logp": round(mean_logp, 2),
+            "inactive_compounds": total - active_count,
+            "mean_molecular_weight": round(float(self.dataset_df["Molecular Weight"].mean()), 2),
+            "mean_logp": round(float(self.dataset_df["AlogP"].mean()), 2),
             "source": "ChEMBL Anticancer Bioactivity Dataset"
         }
 
     def get_chemical_space_2d_pca(self, query_fp: np.ndarray, query_name: str = "Queried Molecule") -> Dict[str, Any]:
-        """
-        Projects 2048-bit Morgan Fingerprints of the reference ChEMBL cohort into 2D via PCA,
-        and projects the queried molecule into the same coordinate space for chemical space visualization.
-        """
         if not self.is_initialized:
             self.initialize()
-
         if self.pca_2d is None or self.cached_2d_points is None:
             feature_cols = [c for c in self.fingerprints_df.columns if c.startswith("bit_")]
             X_all = self.fingerprints_df[feature_cols].values
             y_all = self.fingerprints_df["clinical_label"].values
-
             pca = PCA(n_components=2, random_state=42)
             coords_2d = pca.fit_transform(X_all)
             self.pca_2d = pca
-
             points = []
             for i in range(len(self.fingerprints_df)):
                 cid = str(self.fingerprints_df.iloc[i]["chembl_id"])
@@ -581,8 +619,7 @@ class CancerDiscoveryModelManager:
                     if pd.notna(raw_n) and str(raw_n).strip():
                         name = str(raw_n).strip()
                 points.append({
-                    "chembl_id": cid,
-                    "name": name,
+                    "chembl_id": cid, "name": name,
                     "pca_1": round(float(coords_2d[i, 0]), 4),
                     "pca_2": round(float(coords_2d[i, 1]), 4),
                     "label": "Active" if y_all[i] == 1 else "Inactive",
@@ -590,24 +627,16 @@ class CancerDiscoveryModelManager:
                 })
             self.cached_2d_points = points
 
-        q_vec = query_fp.reshape(1, -1)
-        q_2d = self.pca_2d.transform(q_vec)[0]
-
+        q_2d = self.pca_2d.transform(query_fp.reshape(1, -1))[0]
         var_ratio = [
             round(float(self.pca_2d.explained_variance_ratio_[0]) * 100, 1),
             round(float(self.pca_2d.explained_variance_ratio_[1]) * 100, 1)
         ]
-
         return {
             "reference_points": self.cached_2d_points,
-            "query_point": {
-                "name": query_name,
-                "pca_1": round(float(q_2d[0]), 4),
-                "pca_2": round(float(q_2d[1]), 4)
-            },
+            "query_point": {"name": query_name, "pca_1": round(float(q_2d[0]), 4), "pca_2": round(float(q_2d[1]), 4)},
             "explained_variance": var_ratio
         }
 
 
-# Singleton instance
 model_manager = CancerDiscoveryModelManager()

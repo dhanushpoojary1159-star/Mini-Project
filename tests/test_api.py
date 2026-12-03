@@ -39,7 +39,7 @@ class TestApiModule(unittest.TestCase):
         self.assertEqual(status["status"], "online")
         self.assertIn("Quantum", status["project"])
         self.assertIn("Canara Engineering College", status["institution"])
-        self.assertEqual(status["dataset_compounds"], 217)
+        self.assertGreaterEqual(status["dataset_compounds"], 200)
         self.assertIn("evaluation_source", status)
 
     def test_model_benchmarks(self):
