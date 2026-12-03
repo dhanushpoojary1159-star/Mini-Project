@@ -18,6 +18,14 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+# ----------------- Streamlit Page Configuration ----------------- #
+st.set_page_config(
+    page_title="Quantum Cancer Therapeutics Discovery",
+    page_icon="🧬",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
+
 # Configure writable cache directory for Matplotlib
 os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "matplotlib_qml")
 os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
@@ -47,14 +55,6 @@ from core.pdf_generator import generate_cancer_discovery_pdf
 
 # Ensure SQLite schema exists on startup
 init_db()
-
-# ----------------- Streamlit Page Configuration ----------------- #
-st.set_page_config(
-    page_title="Quantum Cancer Therapeutics Discovery",
-    page_icon="🧬",
-    layout="wide",
-    initial_sidebar_state="collapsed",
-)
 
 # ----------------- Session State Initialization ----------------- #
 if "theme" not in st.session_state:
