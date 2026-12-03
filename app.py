@@ -5,7 +5,6 @@ Interactive Computational Screening Workstation
 
 import html
 import importlib
-import importlib.util
 import inspect
 import os
 import re
@@ -306,13 +305,92 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 }}
             }}
 
-            .auth-card {{
-                background: {pal['surface']};
-                border: 1px solid {pal['border']};
-                border-radius: 12px;
-                padding: 28px 26px;
-                box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
-                margin-top: 12px;
+            .auth-brand-row {{
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 12px;
+                margin-top: 8vh;
+                margin-bottom: 22px;
+            }}
+            .auth-brand-badge {{
+                width: 38px;
+                height: 38px;
+                border-radius: 10px;
+                background: linear-gradient(135deg, #0284C7 0%, #0EA5E9 100%);
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                box-shadow: 0 4px 12px rgba(2, 132, 199, 0.30);
+                flex-shrink: 0;
+            }}
+            .auth-brand-title {{
+                font-size: 21px;
+                font-weight: 800;
+                letter-spacing: -0.02em;
+                color: {pal['text']};
+                margin: 0;
+            }}
+            .st-key-auth_card_box {{
+                max-width: 420px !important;
+                margin: 0 auto !important;
+                background: {pal['surface']} !important;
+                border: 1px solid {'#2A2F3A' if theme == 'dark' else '#E2E8F0'} !important;
+                border-radius: 14px !important;
+                padding: 32px 28px 26px 28px !important;
+                box-shadow: 0 10px 30px rgba(2, 6, 23, 0.10) !important;
+            }}
+            .auth-card-heading {{
+                font-size: 20px;
+                font-weight: 700;
+                color: {pal['text']};
+                text-align: center;
+                margin: 0 0 8px 0;
+                letter-spacing: -0.01em;
+            }}
+            .auth-card-subtitle {{
+                font-size: 13.5px;
+                color: {pal['muted']};
+                text-align: center;
+                margin: 0 0 22px 0;
+                line-height: 1.45;
+            }}
+            .st-key-btn_google_login button {{
+                height: 44px !important;
+                border-radius: 8px !important;
+                background-color: {'#1E293B' if theme == 'dark' else '#FFFFFF'} !important;
+                border: 1px solid {'#334155' if theme == 'dark' else '#CBD5E1'} !important;
+                color: {'#F8FAFC' if theme == 'dark' else '#0F172A'} !important;
+                font-size: 14px !important;
+                font-weight: 600 !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+                transition: background-color 0.15s ease, border-color 0.15s ease !important;
+            }}
+            .st-key-btn_google_login button:hover {{
+                background-color: {'#283548' if theme == 'dark' else '#F8FAFC'} !important;
+                border-color: {'#475569' if theme == 'dark' else '#94A3B8'} !important;
+            }}
+            .st-key-btn_google_login button::before {{
+                content: "";
+                display: inline-block;
+                width: 18px;
+                height: 18px;
+                margin-right: 10px;
+                flex-shrink: 0;
+                background-size: contain;
+                background-repeat: no-repeat;
+                background-position: center;
+                background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23EA4335' d='M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z'/%3E%3Cpath fill='%234285F4' d='M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z'/%3E%3Cpath fill='%23FBBC05' d='M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z'/%3E%3Cpath fill='%2334A853' d='M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'/%3E%3C/svg%3E");
+            }}
+            .auth-card-footer {{
+                font-size: 11.5px;
+                color: {pal['muted']};
+                text-align: center;
+                margin: 18px 0 0 0;
+                line-height: 1.4;
             }}
             .kpi-card {{
                 background: {pal['surface']};
@@ -387,22 +465,6 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
 
 
 # ----------------- Authentication Helpers ----------------- #
-def _has_google_oauth_secrets() -> bool:
-    """Checks safely whether [auth.google] is configured in st.secrets."""
-    try:
-        auth_sec = st.secrets.get("auth", {}) if hasattr(st, "secrets") else {}
-        return isinstance(auth_sec, dict) and "google" in auth_sec
-    except Exception:
-        return False
-
-
-def _is_google_oauth_configured() -> bool:
-    """Checks safely whether [auth.google] exists in st.secrets and Authlib is installed."""
-    if importlib.util.find_spec("authlib") is None:
-        return False
-    return _has_google_oauth_secrets()
-
-
 def _get_st_user_field(key: str, default: Optional[str] = None) -> Optional[str]:
     try:
         user_obj = st.user
@@ -418,10 +480,10 @@ def _get_st_user_field(key: str, default: Optional[str] = None) -> Optional[str]
 
 
 def get_authenticated_user() -> Optional[Dict[str, Any]]:
-    """Returns the active user profile from Streamlit Google OAuth or fallback local session."""
+    """Returns the active user profile from Streamlit Google OAuth (or programmatic test session)."""
     try:
         if getattr(st.user, "is_logged_in", False):
-            email = _get_st_user_field("email") or ""
+            email = _get_st_user_field("email") or _get_st_user_field("sub") or ""
             name = _get_st_user_field("name") or (email.split("@")[0] if email else "Google User")
             picture = _get_st_user_field("picture")
             if email:
@@ -441,57 +503,45 @@ def get_authenticated_user() -> Optional[Dict[str, Any]]:
 
 
 def render_login_page(pal: Dict[str, str]) -> None:
-    """Renders the sleek laboratory authentication gate before exposing the workstation."""
+    """Renders a sleek, minimalist centered SaaS Google sign-in card without workstation chrome."""
     st.markdown(
         """
-        <div class="app-header">
-            <h1 class="app-title">Quantum Enhanced Machine Learning for Cancer Therapeutics Discovery</h1>
-            <p class="app-subtitle">Per-Molecule Computational Screening &amp; Bioactivity Classification Workstation</p>
+        <div class="auth-brand-row">
+            <div class="auth-brand-badge">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 15c6.667-6 13.333 0 20-6"/>
+                    <path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"/>
+                    <path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"/>
+                    <path d="M17 6l-2.5-2.5"/>
+                    <path d="M14 8l-1-1"/>
+                    <path d="M7 18l2.5 2.5"/>
+                    <path d="M3.5 14.5l.5.5"/>
+                    <path d="M20 9l.5.5"/>
+                    <path d="M6.5 12.5l1 1"/>
+                    <path d="M16.5 10.5l1 1"/>
+                    <path d="M10 16l1.5 1.5"/>
+                </svg>
+            </div>
+            <span class="auth-brand-title">Quantum Therapeutics</span>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    _, col_center, _ = st.columns([1.15, 1.7, 1.15])
-    with col_center:
+    with st.container(key="auth_card_box"):
         st.markdown(
-            f"""
-            <div class="auth-card" style="padding:22px 24px 14px 24px;margin-bottom:10px;">
-                <h3 style="margin:0 0 6px 0;color:{pal['text']};font-weight:700;">Researcher Workstation Access</h3>
-                <p style="color:{pal['muted']};font-size:13.5px;margin:0;line-height:1.45;">
-                    Sign in to access computational bioactivity screening, personal analytics,
-                    and persistent screening logs.
-                </p>
-            </div>
+            """
+            <h2 class="auth-card-heading">Sign in to your account</h2>
+            <p class="auth-card-subtitle">Access the Computational Bioactivity &amp; Drug-Likeness Workstation</p>
             """,
             unsafe_allow_html=True,
         )
-
-        if _has_google_oauth_secrets():
-            if st.button("Continue with Google", type="primary", use_container_width=True):
-                if importlib.util.find_spec("authlib") is not None:
-                    st.login("google")
-                else:
-                    st.warning("Google Sign-In is temporarily unavailable; please use Researcher Access below.")
-            st.markdown("<div style='text-align:center;font-size:12px;color:#64748B;margin:10px 0;'>or sign in with lab credentials</div>", unsafe_allow_html=True)
-
-        with st.form("local_login_form"):
-            local_name = st.text_input("Researcher Name", value="Lab Researcher", placeholder="Enter your full name")
-            local_email = st.text_input("Lab / Institutional Email", value="researcher@lab.org", placeholder="name@institution.org")
-            btn_type = "secondary" if _has_google_oauth_secrets() else "primary"
-            submitted = st.form_submit_button("Sign In to Workstation", type=btn_type, use_container_width=True)
-            if submitted:
-                clean_email = (local_email or "").strip().lower()
-                if "@" not in clean_email:
-                    st.error("Please enter a valid email address.")
-                else:
-                    st.session_state["local_auth_user"] = {
-                        "email": clean_email,
-                        "name": (local_name or "Lab Researcher").strip(),
-                        "picture_url": None,
-                        "provider": "local",
-                    }
-                    st.rerun()
+        if st.button("Sign in with Google", key="btn_google_login", use_container_width=True):
+            st.login("google")
+        st.markdown(
+            '<p class="auth-card-footer">Authorized Google account authentication via OAuth 2.0.</p>',
+            unsafe_allow_html=True,
+        )
 
 
 # Apply active theme
