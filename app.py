@@ -12,10 +12,6 @@ import sys
 import tempfile
 from typing import Any, Dict, Optional
 
-import numpy as np
-import pandas as pd
-import plotly.express as px
-import plotly.graph_objects as go
 import streamlit as st
 
 # ----------------- Streamlit Page Configuration ----------------- #
@@ -26,35 +22,23 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# Configure writable cache directory for Matplotlib
-os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "matplotlib_qml")
-os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
-
 # Ensure core and api packages are on python path
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 if CURRENT_DIR not in sys.path:
     sys.path.insert(0, CURRENT_DIR)
 
-from core.chemistry import (
-    compute_fingerprint_activation_summary,
-    compute_normalized_lipinski_radar_data,
-    fetch_external_compound_intel,
-    generate_2d_structure_image_bytes,
-    generate_morgan_fingerprint,
-    get_molecular_properties,
-    verify_molecule_and_smiles,
-)
 from core.database import (
     get_user_analytics,
     init_db,
     log_screening_result,
     upsert_user,
 )
-from core.models import model_manager
-from core.pdf_generator import generate_cancer_discovery_pdf
 
-# Ensure SQLite schema exists on startup
-init_db()
+
+@st.cache_resource(show_spinner=False)
+def _ensure_db_initialized() -> bool:
+    init_db()
+    return True
 
 # ----------------- Session State Initialization ----------------- #
 if "theme" not in st.session_state:
@@ -547,13 +531,14 @@ def render_login_page(pal: Dict[str, str]) -> None:
 # Apply active theme
 pal = apply_theme_css(st.session_state["theme"])
 
-# Enforce authentication gate
+# Enforce authentication gate BEFORE loading heavy scientific libraries (RDKit, PennyLane, Scikit-Learn, Plotly)
 auth_user = get_authenticated_user()
 if auth_user is None:
     render_login_page(pal)
     st.stop()
 
-# Persist / refresh authenticated user profile in SQLite once per active user session
+# Ensure SQLite schema exists once per app process & sync authenticated profile
+_ensure_db_initialized()
 if st.session_state.get("_db_synced_user") != auth_user["email"]:
     upsert_user(
         email=auth_user["email"],
@@ -562,18 +547,40 @@ if st.session_state.get("_db_synced_user") != auth_user["email"]:
     )
     st.session_state["_db_synced_user"] = auth_user["email"]
 
+# Configure writable cache directory for Matplotlib (used only on PDF export)
+os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "matplotlib_qml")
+os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
 
-# ----------------- Model & External Cache Helpers ----------------- #
-@st.cache_resource(show_spinner="Initializing computational models & quantum simulator...")
-def get_initialized_model_manager(_cache_version: str = "v5_hybrid697_retrained"):
+# Deferred heavy imports (loaded strictly after authentication)
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+
+from core.chemistry import (
+    compute_fingerprint_activation_summary,
+    compute_normalized_lipinski_radar_data,
+    fetch_external_compound_intel,
+    generate_2d_structure_image_bytes,
+    generate_morgan_fingerprint,
+    get_molecular_properties,
+    verify_molecule_and_smiles,
+)
+
+
+# ----------------- Singleton Model & External Cache Helpers ----------------- #
+@st.cache_resource(show_spinner=False)
+def get_initialized_model_manager(_cache_version: str = "v6_fast_npz"):
+    from core.models import model_manager
+
     model_manager.initialize()
     return model_manager
 
 
-model_mgr = get_initialized_model_manager(_cache_version="v5_hybrid697_retrained")
+model_mgr = get_initialized_model_manager(_cache_version="v6_fast_npz")
 if not hasattr(model_mgr, "check_applicability_domain") or not hasattr(model_mgr, "predict_molecule"):
     get_initialized_model_manager.clear()
-    model_mgr = get_initialized_model_manager(_cache_version="v5_hybrid697_retrained")
+    model_mgr = get_initialized_model_manager(_cache_version="v6_fast_npz")
 
 
 @st.cache_data(ttl=3600, show_spinner=False)

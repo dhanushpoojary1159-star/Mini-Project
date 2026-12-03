@@ -38,6 +38,7 @@ from core.chemistry import HYBRID_FP_BITS, HYBRID_TOTAL_DIM, generate_hybrid_fea
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 CLEANED_CSV_PATH = os.path.join(DATA_DIR, "cleaned_dataset.csv")
 FP_CSV_PATH = os.path.join(DATA_DIR, "morgan_fingerprints_features.csv")
+FP_NPZ_PATH = os.path.join(DATA_DIR, "train_fps.npz")
 MODEL_CACHE_PATH = os.path.join(DATA_DIR, "trained_models.joblib")
 METRICS_JSON_PATH = os.path.join(DATA_DIR, "metrics.json")
 
@@ -403,8 +404,51 @@ class CancerDiscoveryModelManager:
         self._train_fp_matrix: Optional[np.ndarray] = None
         self.is_initialized = False
 
+    def _ensure_train_fp_matrix(self) -> Optional[np.ndarray]:
+        """
+        Loads training fingerprints from data/train_fps.npz via np.load when available
+        (and up-to-date), falling back to data/morgan_fingerprints_features.csv on
+        first load and writing train_fps.npz for fast subsequent startups.
+        """
+        if self._train_fp_matrix is not None:
+            return self._train_fp_matrix
+
+        npz_valid = (
+            os.path.exists(FP_NPZ_PATH)
+            and (
+                not os.path.exists(FP_CSV_PATH)
+                or os.path.getmtime(FP_NPZ_PATH) >= os.path.getmtime(FP_CSV_PATH)
+            )
+        )
+        if npz_valid:
+            try:
+                with np.load(FP_NPZ_PATH, allow_pickle=False) as npz:
+                    self._train_fp_matrix = np.asarray(npz["fps"], dtype=np.float32)
+                return self._train_fp_matrix
+            except Exception as e:
+                print(f"[models.py] Warning reading {FP_NPZ_PATH} ({e}); regenerating from CSV...")
+
+        if self.fingerprints_df is None and os.path.exists(FP_CSV_PATH):
+            self.fingerprints_df = pd.read_csv(FP_CSV_PATH)
+
+        fp_df = self.fingerprints_df
+        if fp_df is None or fp_df.empty:
+            return None
+        feature_cols = [c for c in fp_df.columns if c.startswith("bit_")]
+        if not feature_cols:
+            return None
+
+        fp_uint8 = (fp_df[feature_cols].values > 0).astype(np.uint8)
+        self._train_fp_matrix = fp_uint8.astype(np.float32)
+        try:
+            os.makedirs(os.path.dirname(FP_NPZ_PATH), exist_ok=True)
+            np.savez_compressed(FP_NPZ_PATH, fps=fp_uint8)
+        except Exception as e:
+            print(f"[models.py] Warning writing {FP_NPZ_PATH}: {e}")
+        return self._train_fp_matrix
+
     def initialize(self):
-        """Loads dataset and prepares or loads trained hybrid 527-D models."""
+        """Loads dataset and prepares or loads trained hybrid 697-D models."""
         if self.is_initialized:
             return
 
@@ -413,9 +457,8 @@ class CancerDiscoveryModelManager:
         else:
             raise FileNotFoundError(f"Missing {CLEANED_CSV_PATH}")
 
-        if os.path.exists(FP_CSV_PATH):
-            self.fingerprints_df = pd.read_csv(FP_CSV_PATH)
-        else:
+        # Warm fast binary fingerprint matrix from train_fps.npz (creating it on first run)
+        if self._ensure_train_fp_matrix() is None and not os.path.exists(FP_CSV_PATH):
             raise FileNotFoundError(f"Missing {FP_CSV_PATH}")
 
         if os.path.exists(MODEL_CACHE_PATH):
@@ -558,22 +601,15 @@ class CancerDiscoveryModelManager:
         if not self.is_initialized:
             self.initialize()
 
-        if getattr(self, "_train_fp_matrix", None) is None:
-            fp_df = self.fingerprints_df
-            if fp_df is None and os.path.exists(FP_CSV_PATH):
-                fp_df = pd.read_csv(FP_CSV_PATH)
-            if fp_df is None or fp_df.empty:
-                return {"in_domain": True, "max_similarity": 0.0}
-            feature_cols = [c for c in fp_df.columns if c.startswith("bit_")]
-            if not feature_cols:
-                return {"in_domain": True, "max_similarity": 0.0}
-            self._train_fp_matrix = (fp_df[feature_cols].values > 0).astype(np.float32)
+        train_fp_mat = self._ensure_train_fp_matrix()
+        if train_fp_mat is None:
+            return {"in_domain": True, "max_similarity": 0.0}
 
         fp_bin = (np.asarray(fp).reshape(-1) > 0).astype(np.float32)
-        if len(fp_bin) != self._train_fp_matrix.shape[1]:
+        if len(fp_bin) != train_fp_mat.shape[1]:
             return {"in_domain": True, "max_similarity": 0.0}
-        intersection = self._train_fp_matrix @ fp_bin
-        sum_a = self._train_fp_matrix.sum(axis=1)
+        intersection = train_fp_mat @ fp_bin
+        sum_a = train_fp_mat.sum(axis=1)
         sum_b = float(fp_bin.sum())
         denom = np.maximum(1.0, sum_a + sum_b - intersection)
         max_sim = float(np.max(intersection / denom)) if len(denom) > 0 else 0.0
@@ -603,6 +639,8 @@ class CancerDiscoveryModelManager:
     def get_chemical_space_2d_pca(self, query_fp: np.ndarray, query_name: str = "Queried Molecule") -> Dict[str, Any]:
         if not self.is_initialized:
             self.initialize()
+        if self.fingerprints_df is None and os.path.exists(FP_CSV_PATH):
+            self.fingerprints_df = pd.read_csv(FP_CSV_PATH)
         if self.pca_2d is None or self.cached_2d_points is None:
             feature_cols = [c for c in self.fingerprints_df.columns if c.startswith("bit_")]
             X_all = self.fingerprints_df[feature_cols].values
