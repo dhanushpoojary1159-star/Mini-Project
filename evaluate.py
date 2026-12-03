@@ -456,14 +456,30 @@ def run_evaluation(
     print(f"\n[SUCCESS] Evaluation metrics written to: {output_path}")
 
     if save_models:
+        # Benchmarks above are computed strictly out-of-sample (80/20 + 5-Fold OOF).
+        # Refit deployable inference models on 100% of curated compounds so rare scaffolds
+        # like retinoids are represented in the production artifact.
+        svm_full = build_hybrid_svm_pipeline(C=10.0, random_state=42)
+        svm_full.fit(X, y)
+
+        rf_full = RandomForestClassifier(
+            n_estimators=300, max_depth=None,
+            class_weight="balanced_subsample", random_state=42
+        )
+        rf_full.fit(X, y)
+
+        X_q_full, y_q_full = subsample_balanced_for_qsvm(X, y, max_samples=400, random_state=42)
+        qsvm_full = build_qsvm_pipeline(C=1.0, n_qubits=6, reps=2, entanglement="linear", random_state=42)
+        qsvm_full.fit(X_q_full, y_q_full)
+
         cache_payload = {
             "format": "hybrid_697_v1",
-            "svm": models_to_save["svm"],
-            "rf": models_to_save["rf"],
-            "qsvm": models_to_save["qsvm"]
+            "svm": svm_full,
+            "rf": rf_full,
+            "qsvm": qsvm_full
         }
         joblib.dump(cache_payload, MODEL_CACHE_PATH)
-        print(f"[SUCCESS] Saved native 2048-bit models to: {MODEL_CACHE_PATH}")
+        print(f"[SUCCESS] Saved full-corpus 697-D models to: {MODEL_CACHE_PATH}")
     else:
         print(f"[INFO] Preserving existing '{MODEL_CACHE_PATH}' (pass --save-models to overwrite).")
 

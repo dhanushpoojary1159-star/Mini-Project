@@ -169,40 +169,90 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 font-weight: 400;
             }}
 
-            .profile-chip {{
+            .hero-anchor {{
+                color: #FFFFFF;
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) {{
+                background: {pal['header_bg']};
+                border-radius: 10px;
+                padding: 12px 18px;
+                margin-bottom: 14px;
+                border-left: 5px solid #0284C7;
+                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10);
+                align-items: center !important;
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] {{
+                display: flex;
+                justify-content: flex-end;
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > div > button,
+            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > button {{
+                width: 42px !important;
+                height: 42px !important;
+                min-height: 42px !important;
+                padding: 0 !important;
+                border-radius: 50% !important;
+                background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%) !important;
+                border: 2px solid #38BDF8 !important;
+                color: #FFFFFF !important;
+                font-weight: 800 !important;
+                font-size: 15px !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35) !important;
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > div > button:hover,
+            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > button:hover {{
+                border-color: #BAE6FD !important;
+                transform: scale(1.03);
+            }}
+            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > div > button svg,
+            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > button svg {{
+                display: none !important;
+            }}
+            [data-testid="stPopoverBody"] button {{
+                width: 100% !important;
+                height: auto !important;
+                border-radius: 6px !important;
+                padding: 6px 14px !important;
+            }}
+            .popover-user-header {{
                 display: flex;
                 align-items: center;
-                gap: 8px;
-                background: {pal['surface']};
-                border: 1px solid {pal['border']};
-                border-radius: 999px;
-                padding: 4px 12px 4px 6px;
-                font-size: 12.5px;
-                font-weight: 600;
+                gap: 10px;
+                padding-bottom: 4px;
+            }}
+            .popover-user-name {{
+                font-size: 13.5px;
+                font-weight: 700;
                 color: {pal['text']};
-                height: 38px;
-                overflow: hidden;
-                white-space: nowrap;
-                text-overflow: ellipsis;
+                line-height: 1.2;
+            }}
+            .popover-user-email {{
+                font-size: 11.5px;
+                color: {pal['muted']};
+                line-height: 1.3;
+                word-break: break-all;
             }}
             .profile-avatar {{
-                width: 26px;
-                height: 26px;
+                width: 34px;
+                height: 34px;
                 border-radius: 50%;
                 object-fit: cover;
-                border: 1px solid #0284C7;
+                border: 1.5px solid #0284C7;
                 flex-shrink: 0;
             }}
             .profile-avatar-fallback {{
-                width: 26px;
-                height: 26px;
+                width: 34px;
+                height: 34px;
                 border-radius: 50%;
-                background: #0284C7;
+                background: linear-gradient(135deg, #0284C7 0%, #0369A1 100%);
                 color: #FFFFFF;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                font-size: 12px;
+                font-size: 14px;
                 font-weight: 700;
                 flex-shrink: 0;
             }}
@@ -337,15 +387,20 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
 
 
 # ----------------- Authentication Helpers ----------------- #
-def _is_google_oauth_configured() -> bool:
-    """Checks safely whether [auth.google] exists in st.secrets and Authlib is installed."""
-    if importlib.util.find_spec("authlib") is None:
-        return False
+def _has_google_oauth_secrets() -> bool:
+    """Checks safely whether [auth.google] is configured in st.secrets."""
     try:
         auth_sec = st.secrets.get("auth", {}) if hasattr(st, "secrets") else {}
         return isinstance(auth_sec, dict) and "google" in auth_sec
     except Exception:
         return False
+
+
+def _is_google_oauth_configured() -> bool:
+    """Checks safely whether [auth.google] exists in st.secrets and Authlib is installed."""
+    if importlib.util.find_spec("authlib") is None:
+        return False
+    return _has_google_oauth_secrets()
 
 
 def _get_st_user_field(key: str, default: Optional[str] = None) -> Optional[str]:
@@ -386,7 +441,7 @@ def get_authenticated_user() -> Optional[Dict[str, Any]]:
 
 
 def render_login_page(pal: Dict[str, str]) -> None:
-    """Renders the authentication gate before exposing the screening workstation."""
+    """Renders the sleek laboratory authentication gate before exposing the workstation."""
     st.markdown(
         """
         <div class="app-header">
@@ -397,64 +452,46 @@ def render_login_page(pal: Dict[str, str]) -> None:
         unsafe_allow_html=True,
     )
 
-    _, col_center, _ = st.columns([1.1, 1.8, 1.1])
+    _, col_center, _ = st.columns([1.15, 1.7, 1.15])
     with col_center:
         st.markdown(
             f"""
-            <div class="auth-card">
-                <h3 style="margin-top:0;color:{pal['text']};">Researcher Sign-In Required</h3>
-                <p style="color:{pal['muted']};font-size:13.5px;margin-bottom:14px;">
-                    Authenticate to access the computational cancer bioactivity screening workstation,
-                    persist compound screening logs, and review your personal screening analytics.
+            <div class="auth-card" style="padding:22px 24px 14px 24px;margin-bottom:10px;">
+                <h3 style="margin:0 0 6px 0;color:{pal['text']};font-weight:700;">Researcher Workstation Access</h3>
+                <p style="color:{pal['muted']};font-size:13.5px;margin:0;line-height:1.45;">
+                    Sign in to access computational bioactivity screening, personal analytics,
+                    and persistent screening logs.
                 </p>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-        google_ready = _is_google_oauth_configured()
-        if google_ready:
-            if st.button("Sign in with Google", type="primary", use_container_width=True):
-                st.login("google")
-            st.markdown("---")
-            with st.expander("Local Lab Fallback Access"):
-                with st.form("local_login_form_with_google"):
-                    local_name = st.text_input("Researcher Name", value="Lab Researcher")
-                    local_email = st.text_input("Lab Email", value="researcher@local.lab")
-                    submitted = st.form_submit_button("Continue with Local Lab Profile", use_container_width=True)
-                    if submitted:
-                        clean_email = (local_email or "").strip().lower()
-                        if "@" not in clean_email:
-                            st.error("Please enter a valid email address.")
-                        else:
-                            st.session_state["local_auth_user"] = {
-                                "email": clean_email,
-                                "name": (local_name or "Lab Researcher").strip(),
-                                "picture_url": None,
-                                "provider": "local",
-                            }
-                            st.rerun()
-        else:
-            st.info(
-                "Google OAuth (`[auth.google]` in `.streamlit/secrets.toml` + `Authlib`) is not configured in this local environment. "
-                "Use a Local Lab Profile below to access the workstation and persist SQLite screening history."
-            )
-            with st.form("local_login_form"):
-                local_name = st.text_input("Researcher Name", value="Lab Researcher")
-                local_email = st.text_input("Lab Email", value="researcher@local.lab")
-                submitted = st.form_submit_button("Sign in with Local Lab Profile", type="primary", use_container_width=True)
-                if submitted:
-                    clean_email = (local_email or "").strip().lower()
-                    if "@" not in clean_email:
-                        st.error("Please enter a valid email address.")
-                    else:
-                        st.session_state["local_auth_user"] = {
-                            "email": clean_email,
-                            "name": (local_name or "Lab Researcher").strip(),
-                            "picture_url": None,
-                            "provider": "local",
-                        }
-                        st.rerun()
+        if _has_google_oauth_secrets():
+            if st.button("Continue with Google", type="primary", use_container_width=True):
+                if importlib.util.find_spec("authlib") is not None:
+                    st.login("google")
+                else:
+                    st.warning("Google Sign-In is temporarily unavailable; please use Researcher Access below.")
+            st.markdown("<div style='text-align:center;font-size:12px;color:#64748B;margin:10px 0;'>or sign in with lab credentials</div>", unsafe_allow_html=True)
+
+        with st.form("local_login_form"):
+            local_name = st.text_input("Researcher Name", value="Lab Researcher", placeholder="Enter your full name")
+            local_email = st.text_input("Lab / Institutional Email", value="researcher@lab.org", placeholder="name@institution.org")
+            btn_type = "secondary" if _has_google_oauth_secrets() else "primary"
+            submitted = st.form_submit_button("Sign In to Workstation", type=btn_type, use_container_width=True)
+            if submitted:
+                clean_email = (local_email or "").strip().lower()
+                if "@" not in clean_email:
+                    st.error("Please enter a valid email address.")
+                else:
+                    st.session_state["local_auth_user"] = {
+                        "email": clean_email,
+                        "name": (local_name or "Lab Researcher").strip(),
+                        "picture_url": None,
+                        "provider": "local",
+                    }
+                    st.rerun()
 
 
 # Apply active theme
@@ -478,15 +515,15 @@ if st.session_state.get("_db_synced_user") != auth_user["email"]:
 
 # ----------------- Model & External Cache Helpers ----------------- #
 @st.cache_resource(show_spinner="Initializing computational models & quantum simulator...")
-def get_initialized_model_manager(_cache_version: str = "v4_hybrid697"):
+def get_initialized_model_manager(_cache_version: str = "v5_hybrid697_retrained"):
     model_manager.initialize()
     return model_manager
 
 
-model_mgr = get_initialized_model_manager(_cache_version="v4_hybrid697")
+model_mgr = get_initialized_model_manager(_cache_version="v5_hybrid697_retrained")
 if not hasattr(model_mgr, "check_applicability_domain") or not hasattr(model_mgr, "predict_molecule"):
     get_initialized_model_manager.clear()
-    model_mgr = get_initialized_model_manager(_cache_version="v4_hybrid697")
+    model_mgr = get_initialized_model_manager(_cache_version="v5_hybrid697_retrained")
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -495,20 +532,36 @@ def get_cached_external_intel(canonical_smiles: str):
     return fetch_external_compound_intel(canonical_smiles)
 
 
-# ----------------- Top-Right Profile & Navigation Header Bar ----------------- #
+# ----------------- Full-Width Navy Hero Banner + Circular Avatar Popover ----------------- #
 safe_user_name = html.escape(auth_user["name"])
+safe_user_email = html.escape(auth_user["email"])
 avatar_url = auth_user.get("picture_url")
+initial_char = html.escape((auth_user["name"][:1] or "U").upper())
+
 if avatar_url:
     avatar_html = f'<img src="{html.escape(str(avatar_url))}" class="profile-avatar" alt="avatar" />'
+    st.markdown(
+        f"""
+        <style>
+            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > div > button,
+            div[data-testid="stHorizontalBlock"]:has(.hero-anchor) [data-testid="stPopover"] > button {{
+                background-image: url("{html.escape(str(avatar_url))}") !important;
+                background-size: cover !important;
+                background-position: center !important;
+                color: transparent !important;
+            }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 else:
-    initial_char = html.escape((auth_user["name"][:1] or "U").upper())
     avatar_html = f'<span class="profile-avatar-fallback">{initial_char}</span>'
 
-top_left, top_right = st.columns([2.25, 2.75])
-with top_left:
+top_col1, top_col2 = st.columns([11, 1], vertical_alignment="center")
+with top_col1:
     st.markdown(
         """
-        <div class="app-header" style="margin-bottom:8px;">
+        <div class="hero-anchor">
             <h1 class="app-title">Quantum Cancer Therapeutics Discovery</h1>
             <p class="app-subtitle">Computational Bioactivity &amp; Drug-Likeness Screening Workstation</p>
         </div>
@@ -516,25 +569,31 @@ with top_left:
         unsafe_allow_html=True,
     )
 
-with top_right:
-    st.markdown("<div style='height:4px;'></div>", unsafe_allow_html=True)
-    p_col1, p_col2, p_col3, p_col4 = st.columns([1.45, 0.95, 1.35, 0.85])
-    with p_col1:
+with top_col2:
+    with st.popover(initial_char, help=f"{auth_user['name']} ({auth_user['email']})"):
         st.markdown(
-            f'<div class="profile-chip" title="{html.escape(auth_user["email"])}">{avatar_html}<span>{safe_user_name}</span></div>',
+            f"""
+            <div class="popover-user-header">
+                {avatar_html}
+                <div>
+                    <div class="popover-user-name">{safe_user_name}</div>
+                    <div class="popover-user-email">{safe_user_email}</div>
+                </div>
+            </div>
+            """,
             unsafe_allow_html=True,
         )
-    with p_col2:
-        theme_label = "Light Mode" if st.session_state["theme"] == "dark" else "Dark Mode"
-        if st.button(theme_label, key="btn_theme_toggle", use_container_width=True):
-            st.session_state["theme"] = "light" if st.session_state["theme"] == "dark" else "dark"
-            st.rerun()
-    with p_col3:
-        analytics_label = "Screening Lab" if st.session_state["show_analytics"] else "My Analytics Dashboard"
+        st.markdown("---")
+        analytics_label = "Back to Screening Workstation" if st.session_state["show_analytics"] else "My Analytics Dashboard"
         if st.button(analytics_label, key="btn_analytics_toggle", use_container_width=True):
             st.session_state["show_analytics"] = not st.session_state["show_analytics"]
             st.rerun()
-    with p_col4:
+
+        theme_label = "Switch to Light Theme" if st.session_state["theme"] == "dark" else "Switch to Dark Theme"
+        if st.button(theme_label, key="btn_theme_toggle", use_container_width=True):
+            st.session_state["theme"] = "light" if st.session_state["theme"] == "dark" else "dark"
+            st.rerun()
+
         if st.button("Sign Out", key="btn_sign_out", use_container_width=True):
             st.session_state["local_auth_user"] = None
             st.session_state["_db_synced_user"] = None
