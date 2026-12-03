@@ -227,7 +227,7 @@ def evaluate_split(
     # 2. Random Forest
     rf = RandomForestClassifier(
         n_estimators=300, max_depth=None,
-        class_weight="balanced", random_state=seed
+        class_weight="balanced_subsample", random_state=seed
     )
     rf.fit(X_train, y_train)
     rf_prob = rf.predict_proba(X_test)[:, 1]
@@ -334,7 +334,7 @@ def run_evaluation(
         oof_preds["svm"]["pred"][val_cv] = s_pred
         fold_metrics["svm"].append(calculate_metrics_dict(y_val_cv, s_pred, s_prob))
 
-        rf_cv = RandomForestClassifier(n_estimators=300, max_depth=None, class_weight="balanced", random_state=42)
+        rf_cv = RandomForestClassifier(n_estimators=300, max_depth=None, class_weight="balanced_subsample", random_state=42)
         rf_cv.fit(X_tr_cv, y_tr_cv)
         r_prob = rf_cv.predict_proba(X_val_cv)[:, 1]
         r_pred = (r_prob >= 0.50).astype(int)
@@ -457,7 +457,7 @@ def run_evaluation(
 
     if save_models:
         cache_payload = {
-            "format": "hybrid_527_v1",
+            "format": "hybrid_697_v1",
             "svm": models_to_save["svm"],
             "rf": models_to_save["rf"],
             "qsvm": models_to_save["qsvm"]

@@ -26,7 +26,7 @@ os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "matplotlib_qml
 os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
 
 from rdkit import Chem, RDLogger
-from rdkit.Chem import Descriptors, AllChem, QED, DataStructs, rdMolDescriptors, GraphDescriptors
+from rdkit.Chem import Descriptors, AllChem, QED, DataStructs, rdMolDescriptors, GraphDescriptors, MACCSkeys
 from rdkit.Chem.Draw import rdMolDraw2D
 from PIL import Image
 
@@ -417,23 +417,29 @@ def generate_morgan_fingerprint(
     return arr
 
 
-HYBRID_FP_BITS = 512
+MACCS_BITS = 167
+MORGAN_HYBRID_BITS = 512
+HYBRID_FP_BITS = MACCS_BITS + MORGAN_HYBRID_BITS  # 679 binary structural bits
+HYBRID_DESC_COUNT = 18
+HYBRID_TOTAL_DIM = HYBRID_FP_BITS + HYBRID_DESC_COUNT  # 697 dimensions
+
 HYBRID_DESCRIPTOR_NAMES = [
     "MolWt", "MolLogP", "TPSA", "NumHDonors", "NumHAcceptors",
-    "NumRotatableBonds", "NumAromaticRings", "NumAliphaticRings",
-    "FractionCSP3", "BertzCT", "LabuteASA", "BalabanJ", "Kappa1", "Chi0v", "qed"
+    "NumRotatableBonds", "NumAromaticRings", "NumAliphaticRings", "NumHeteroatoms",
+    "FractionCSP3", "BertzCT", "LabuteASA", "BalabanJ", "Kappa1", "Kappa2",
+    "Chi0v", "HallKierAlpha", "qed"
 ]
 
 
-def extract_15_rdkit_descriptors(mol: Chem.Mol) -> np.ndarray:
+def extract_18_rdkit_descriptors(mol: Chem.Mol) -> np.ndarray:
     """
-    Extracts 15 continuous RDKit physicochemical and topological descriptors:
+    Extracts 18 continuous RDKit physicochemical and topological descriptors:
     MolWt, MolLogP, TPSA, NumHDonors, NumHAcceptors, NumRotatableBonds,
-    NumAromaticRings, NumAliphaticRings, FractionCSP3, BertzCT, LabuteASA,
-    BalabanJ, Kappa1, Chi0v, qed.
+    NumAromaticRings, NumAliphaticRings, NumHeteroatoms, FractionCSP3,
+    BertzCT, LabuteASA, BalabanJ, Kappa1, Kappa2, Chi0v, HallKierAlpha, qed.
     """
     if mol is None:
-        return np.zeros((15,), dtype=np.float32)
+        return np.zeros((HYBRID_DESC_COUNT,), dtype=np.float32)
 
     vals = [
         float(Descriptors.MolWt(mol)),
@@ -444,12 +450,15 @@ def extract_15_rdkit_descriptors(mol: Chem.Mol) -> np.ndarray:
         float(rdMolDescriptors.CalcNumRotatableBonds(mol)),
         float(rdMolDescriptors.CalcNumAromaticRings(mol)),
         float(rdMolDescriptors.CalcNumAliphaticRings(mol)),
+        float(rdMolDescriptors.CalcNumHeteroatoms(mol)),
         float(rdMolDescriptors.CalcFractionCSP3(mol)),
         float(GraphDescriptors.BertzCT(mol)),
         float(rdMolDescriptors.CalcLabuteASA(mol)),
         float(GraphDescriptors.BalabanJ(mol)),
         float(GraphDescriptors.Kappa1(mol)),
+        float(GraphDescriptors.Kappa2(mol)),
         float(GraphDescriptors.Chi0v(mol)),
+        float(GraphDescriptors.HallKierAlpha(mol)),
         float(QED.qed(mol)),
     ]
     arr = np.array(vals, dtype=np.float32)
@@ -458,14 +467,15 @@ def extract_15_rdkit_descriptors(mol: Chem.Mol) -> np.ndarray:
 
 def generate_hybrid_feature_vector(mol: Chem.Mol) -> np.ndarray:
     """
-    Builds the 527-dimensional hybrid molecular feature vector:
-    [512-bit folded Morgan fingerprint (radius=2) | 15 RDKit continuous descriptors].
+    Builds the 697-dimensional generalizable hybrid molecular feature vector:
+    [167-bit RDKit MACCS keys | 512-bit folded Morgan fingerprint (r=2) | 18 RDKit descriptors].
     """
     if mol is None:
-        return np.zeros((HYBRID_FP_BITS + 15,), dtype=np.float32)
-    fp_512 = generate_morgan_fingerprint(mol, radius=2, n_bits=HYBRID_FP_BITS, use_chirality=False).astype(np.float32)
-    desc_15 = extract_15_rdkit_descriptors(mol)
-    return np.concatenate([fp_512, desc_15], axis=0)
+        return np.zeros((HYBRID_TOTAL_DIM,), dtype=np.float32)
+    maccs_167 = np.array(MACCSkeys.GenMACCSKeys(mol), dtype=np.float32)
+    fp_512 = generate_morgan_fingerprint(mol, radius=2, n_bits=MORGAN_HYBRID_BITS, use_chirality=False).astype(np.float32)
+    desc_18 = extract_18_rdkit_descriptors(mol)
+    return np.concatenate([maccs_167, fp_512, desc_18], axis=0)
 
 
 def generate_2d_structure_image_bytes(mol: Chem.Mol, width: int = 380, height: int = 320) -> bytes:

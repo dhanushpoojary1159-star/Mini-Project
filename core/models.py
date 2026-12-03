@@ -33,7 +33,7 @@ try:
 except ImportError:
     PENNYLANE_AVAILABLE = False
 
-from core.chemistry import HYBRID_FP_BITS, generate_hybrid_feature_vector
+from core.chemistry import HYBRID_FP_BITS, HYBRID_TOTAL_DIM, generate_hybrid_feature_vector
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 CLEANED_CSV_PATH = os.path.join(DATA_DIR, "cleaned_dataset.csv")
@@ -421,7 +421,7 @@ class CancerDiscoveryModelManager:
         if os.path.exists(MODEL_CACHE_PATH):
             try:
                 cached = joblib.load(MODEL_CACHE_PATH)
-                if cached.get("format") == "hybrid_527_v1" and all(k in cached for k in ("svm", "rf", "qsvm")):
+                if cached.get("format") == "hybrid_697_v1" and all(k in cached for k in ("svm", "rf", "qsvm")):
                     self.svm_model = cached["svm"]
                     self.rf_model = cached["rf"]
                     self.qsvm_model = cached["qsvm"]
@@ -450,7 +450,7 @@ class CancerDiscoveryModelManager:
         self.svm_model.fit(X_hyb, y)
 
         self.rf_model = RandomForestClassifier(
-            n_estimators=300, max_depth=None, class_weight="balanced", random_state=42
+            n_estimators=300, max_depth=None, class_weight="balanced_subsample", random_state=42
         )
         self.rf_model.fit(X_hyb, y)
 
@@ -459,7 +459,7 @@ class CancerDiscoveryModelManager:
         self.qsvm_model.fit(X_q_sub, y_q_sub)
 
         cache_data = {
-            "format": "hybrid_527_v1",
+            "format": "hybrid_697_v1",
             "svm": self.svm_model,
             "rf": self.rf_model,
             "qsvm": self.qsvm_model
@@ -474,11 +474,11 @@ class CancerDiscoveryModelManager:
             return 0.0
 
     def _to_hybrid_matrix(self, feature_vec: np.ndarray) -> np.ndarray:
-        """Accepts a 527-D hybrid vector directly, or adapts a 2048-bit legacy vector."""
+        """Accepts a 697-D hybrid vector directly, or adapts a 2048-bit legacy vector."""
         vec = np.asarray(feature_vec, dtype=np.float32).reshape(-1)
-        if len(vec) == HYBRID_FP_BITS + 15:
+        if len(vec) == HYBRID_TOTAL_DIM:
             return vec.reshape(1, -1)
-        out = np.zeros((HYBRID_FP_BITS + 15,), dtype=np.float32)
+        out = np.zeros((HYBRID_TOTAL_DIM,), dtype=np.float32)
         n_copy = min(HYBRID_FP_BITS, len(vec))
         out[:n_copy] = vec[:n_copy]
         return out.reshape(1, -1)

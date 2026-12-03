@@ -207,14 +207,14 @@ if "current_result" not in st.session_state:
 
 # Initialize Model Manager (Internal Inference Only — zero training dataset exposed)
 @st.cache_resource(show_spinner="Initializing computational models & quantum simulator...")
-def get_initialized_model_manager(_cache_version: str = "v3_hybrid527"):
+def get_initialized_model_manager(_cache_version: str = "v4_hybrid697"):
     model_manager.initialize()
     return model_manager
 
-model_mgr = get_initialized_model_manager(_cache_version="v3_hybrid527")
+model_mgr = get_initialized_model_manager(_cache_version="v4_hybrid697")
 if not hasattr(model_mgr, "check_applicability_domain") or not hasattr(model_mgr, "predict_molecule"):
     get_initialized_model_manager.clear()
-    model_mgr = get_initialized_model_manager(_cache_version="v3_hybrid527")
+    model_mgr = get_initialized_model_manager(_cache_version="v4_hybrid697")
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
