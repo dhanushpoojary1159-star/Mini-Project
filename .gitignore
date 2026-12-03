@@ -8,3 +8,5 @@ env/
 venv/
 .system_generated/
 *.zip
+.streamlit/secrets.toml
+data/*.db
