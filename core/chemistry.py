@@ -553,6 +553,10 @@ def compute_fingerprint_activation_summary(mol: Chem.Mol, fp_vector: np.ndarray)
     total_rings = rdMolDescriptors.CalcNumRings(mol) if mol else 0
     aromatic_carbocycles = rdMolDescriptors.CalcNumAromaticCarbocycles(mol) if mol else 0
     aromatic_heterocycles = rdMolDescriptors.CalcNumAromaticHeterocycles(mol) if mol else 0
+    aliphatic_carbocycles = rdMolDescriptors.CalcNumAliphaticCarbocycles(mol) if mol else 0
+    aliphatic_heterocycles = rdMolDescriptors.CalcNumAliphaticHeterocycles(mol) if mol else 0
+    carbocyclic_rings = aromatic_carbocycles + aliphatic_carbocycles
+    heterocyclic_rings = aromatic_heterocycles + aliphatic_heterocycles
     saturated_rings = rdMolDescriptors.CalcNumSaturatedRings(mol) if mol else 0
 
     heavy_atoms = mol.GetNumHeavyAtoms() if mol else 0
@@ -569,6 +573,8 @@ def compute_fingerprint_activation_summary(mol: Chem.Mol, fp_vector: np.ndarray)
         "total_rings": total_rings,
         "aromatic_carbocycles": aromatic_carbocycles,
         "aromatic_heterocycles": aromatic_heterocycles,
+        "carbocyclic_rings": carbocyclic_rings,
+        "heterocyclic_rings": heterocyclic_rings,
         "saturated_rings": saturated_rings,
         "heavy_atoms": heavy_atoms,
         "aromatic_atoms": aromatic_atoms,

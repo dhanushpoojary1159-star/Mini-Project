@@ -284,6 +284,7 @@ def export_screening_pdf(req: PDFExportRequest):
     canonical_smi = details.get("canonical_smiles", req.smiles)
     props = get_molecular_properties(mol)
     fp = generate_morgan_fingerprint(mol)
+    fp_summary = compute_fingerprint_activation_summary(mol, fp)
     preds = model_manager.predict_molecule(mol, model_key="all")
     ad_status = model_manager.check_applicability_domain(fp, threshold=0.35)
     ext_intel = fetch_external_compound_intel(canonical_smi)
@@ -305,6 +306,10 @@ def export_screening_pdf(req: PDFExportRequest):
         p.kind == inspect.Parameter.VAR_KEYWORD for p in sig_params.values()
     ):
         pdf_kwargs["external_intel"] = ext_intel
+    if "fp_summary" in sig_params or any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in sig_params.values()
+    ):
+        pdf_kwargs["fp_summary"] = fp_summary
 
     pdf_bytes = generate_cancer_discovery_pdf(**pdf_kwargs)
 

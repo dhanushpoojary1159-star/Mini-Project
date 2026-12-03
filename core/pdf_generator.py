@@ -1,15 +1,16 @@
 """
 Quantum Cancer Therapeutics Discovery - PDF Report Generator
-Generates academic and scientific clinical screening reports matching VTU Synopsis specifications.
+Generates lab-ready computational bioactivity and drug-likeness screening reports.
 Includes:
-- VTU / Canara Engineering College header & project metadata
+- Laboratory screening header with compound, report ID/timestamp, and ChEMBL/PubChem IDs
 - Compound details & 2D chemical structure image
 - Multi-model predictions (SVM, RF, QSVM) & confidence comparison
-- Model benchmark metrics table (96% SVM, 94% RF, 60% QSVM)
-- Table-RAG synthesized scientific summary
+- 2x2 diagnostic visual analytics grid (Confidence, Drug-Likeness Radar, FP Density, Ring Architecture)
 """
 
 import io
+import uuid
+from datetime import datetime
 from typing import Dict, Any, List, Optional
 import numpy as np
 import matplotlib
@@ -28,7 +29,9 @@ from core.chemistry import (
     generate_2d_structure_image_bytes,
     validate_smiles,
     get_molecular_properties,
-    compute_normalized_lipinski_radar_data
+    compute_normalized_lipinski_radar_data,
+    generate_morgan_fingerprint,
+    compute_fingerprint_activation_summary,
 )
 
 
@@ -96,11 +99,101 @@ def generate_static_radar_chart_png(properties: Dict[str, Any], compound_name: s
 
     ax.set_xticks(angles[:-1])
     ax.set_xticklabels(labels, fontsize=6.0, color='#0F172A')
+    ax.tick_params(axis='x', pad=6)
     max_val = max(1.5, max(radar_data["normalized_values"]) + 0.2)
     ax.set_ylim(0, max_val)
-    ax.tick_params(labelsize=6, colors='#64748B')
-    ax.set_title('Oral Drug-Likeness Profile (Lipinski & Veber)', fontsize=8.0, fontweight='bold', color='#0F172A', pad=8)
-    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.12), ncol=2, fontsize=6, framealpha=0.9)
+    ax.tick_params(axis='y', labelsize=5.5, colors='#64748B')
+    ax.set_title('Oral Drug-Likeness Radar (Lipinski & Veber)', fontsize=8.0, fontweight='bold', color='#0F172A', pad=12)
+    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.22), ncol=2, fontsize=6, framealpha=0.9)
+
+    plt.tight_layout()
+    buf = io.BytesIO()
+    plt.savefig(buf, format='png', bbox_inches='tight', dpi=140)
+    plt.close(fig)
+    return buf.getvalue()
+
+
+def generate_static_fp_density_chart_png(fp_summary: Dict[str, Any], width: float = 3.5, height: float = 2.0) -> bytes:
+    """Renders a static PNG of Morgan Fingerprint Activation Density (Active vs. Inactive Bits)."""
+    active_bits = int(fp_summary.get("active_bits", 0))
+    inactive_bits = int(fp_summary.get("inactive_bits", 0))
+    total_bits = int(fp_summary.get("total_bits", active_bits + inactive_bits or 2048))
+    density_pct = float(fp_summary.get("bit_density_pct", (active_bits / max(1, total_bits)) * 100.0))
+
+    categories = ["Active Bits (1s)", "Inactive Bits (0s)"]
+    counts = [active_bits, inactive_bits]
+    bar_colors = ["#0284C7", "#CBD5E1"]
+    edge_colors = ["#0369A1", "#94A3B8"]
+
+    fig, ax = plt.subplots(figsize=(width, height), dpi=140)
+    fig.patch.set_facecolor('#FFFFFF')
+    ax.set_facecolor('#F8FAFC')
+
+    x = np.arange(len(categories))
+    bars = ax.bar(x, counts, width=0.45, color=bar_colors, edgecolor=edge_colors, linewidth=0.8)
+
+    ax.set_ylabel('Bit Count', fontsize=7.5, color='#0F172A')
+    ax.set_title(
+        f'Morgan FP Activation Density ({density_pct:.2f}% Active)',
+        fontsize=8.2, fontweight='bold', color='#0F172A', pad=6
+    )
+    ax.set_xticks(x)
+    ax.set_xticklabels(categories, fontsize=7.0, color='#0F172A')
+    ax.set_ylim(0, max(counts + [100]) * 1.18)
+    ax.tick_params(colors='#334155', labelsize=7)
+    ax.grid(axis='y', linestyle=':', alpha=0.5, color='#CBD5E1')
+
+    for bar, cnt in zip(bars, counts):
+        pct = (cnt / max(1, total_bits)) * 100.0
+        ax.annotate(
+            f'{cnt:,} ({pct:.1f}%)',
+            (bar.get_x() + bar.get_width() / 2, bar.get_height()),
+            ha='center', va='bottom', fontsize=6.5, fontweight='bold', color='#0F172A',
+            xytext=(0, 2), textcoords='offset points'
+        )
+
+    plt.tight_layout()
+    buf = io.BytesIO()
+    plt.savefig(buf, format='png', bbox_inches='tight', dpi=140)
+    plt.close(fig)
+    return buf.getvalue()
+
+
+def generate_static_ring_architecture_chart_png(fp_summary: Dict[str, Any], width: float = 3.5, height: float = 2.0) -> bytes:
+    """Renders a static PNG of Molecular Ring Architecture Breakdown."""
+    labels = ["Total", "Aromatic", "Aliphatic", "Saturated", "Carbocyclic", "Heterocyclic"]
+    counts = [
+        int(fp_summary.get("total_rings", 0)),
+        int(fp_summary.get("aromatic_rings", 0)),
+        int(fp_summary.get("aliphatic_rings", 0)),
+        int(fp_summary.get("saturated_rings", 0)),
+        int(fp_summary.get("carbocyclic_rings", fp_summary.get("aromatic_carbocycles", 0))),
+        int(fp_summary.get("heterocyclic_rings", fp_summary.get("aromatic_heterocycles", 0))),
+    ]
+    bar_colors = ["#0F172A", "#8B5CF6", "#0EA5E9", "#10B981", "#F59E0B", "#EC4899"]
+
+    fig, ax = plt.subplots(figsize=(width, height), dpi=140)
+    fig.patch.set_facecolor('#FFFFFF')
+    ax.set_facecolor('#F8FAFC')
+
+    x = np.arange(len(labels))
+    bars = ax.bar(x, counts, width=0.55, color=bar_colors, edgecolor='#334155', linewidth=0.6)
+
+    ax.set_ylabel('Ring Count', fontsize=7.5, color='#0F172A')
+    ax.set_title('Molecular Ring Architecture Breakdown', fontsize=8.2, fontweight='bold', color='#0F172A', pad=6)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, fontsize=6.2, rotation=18, ha='right', color='#0F172A')
+    ax.set_ylim(0, max(counts + [2]) + 1.5)
+    ax.tick_params(axis='y', colors='#334155', labelsize=7)
+    ax.grid(axis='y', linestyle=':', alpha=0.5, color='#CBD5E1')
+
+    for bar, cnt in zip(bars, counts):
+        ax.annotate(
+            f'{cnt}',
+            (bar.get_x() + bar.get_width() / 2, bar.get_height()),
+            ha='center', va='bottom', fontsize=6.5, fontweight='bold', color='#0F172A',
+            xytext=(0, 2), textcoords='offset points'
+        )
 
     plt.tight_layout()
     buf = io.BytesIO()
@@ -119,6 +212,7 @@ def generate_cancer_discovery_pdf(
     in_domain: bool = True,
     max_similarity: Optional[float] = None,
     external_intel: Optional[Dict[str, Any]] = None,
+    fp_summary: Optional[Dict[str, Any]] = None,
     **kwargs
 ) -> bytes:
     """
@@ -198,12 +292,24 @@ def generate_cancer_discovery_pdf(
 
     elements = []
 
-    # 1. Header Banner
-    elements.append(Paragraph("VISVESVARAYA TECHNOLOGICAL UNIVERSITY", title_style))
-    elements.append(Paragraph("CANARA ENGINEERING COLLEGE — DEPARTMENT OF INFORMATION SCIENCE & ENGINEERING", subtitle_style))
-    elements.append(Paragraph("Mini Project: Quantum Enhanced Machine Learning for Accelerated Cancer Therapeutics Discovery", h2_style))
+    # 1. Professional Laboratory Header Banner
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    report_id = f"SCR-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+    ext_id_tokens = []
+    if external_intel and external_intel.get("found"):
+        if external_intel.get("chembl_id"):
+            ext_id_tokens.append(str(external_intel["chembl_id"]))
+        if external_intel.get("pubchem_cid"):
+            ext_id_tokens.append(f"PubChem CID {external_intel['pubchem_cid']}")
+    ext_id_label = " / ".join(ext_id_tokens) if ext_id_tokens else "Unindexed / Custom Structure"
+
+    elements.append(Paragraph("Computational Bioactivity & Drug-Likeness Screening Report", title_style))
+    elements.append(Spacer(1, 3))
     elements.append(Paragraph(
-        "<b>Student Investigators:</b> Adithya Alva (Team Leader), Dhanush, Jnanesh M, Kaushal V &nbsp;|&nbsp; <b>Guide:</b> Ms. Sadhana B",
+        f"<b>Compound:</b> {compound_name or 'Custom Candidate'} &nbsp;|&nbsp; "
+        f"<b>Report ID:</b> {report_id} &nbsp;|&nbsp; "
+        f"<b>Timestamp:</b> {now_str}<br/>"
+        f"<b>Registry Identifier:</b> {ext_id_label}",
         meta_style
     ))
     elements.append(Spacer(1, 8))
@@ -356,49 +462,46 @@ def generate_cancer_discovery_pdf(
     elements.append(pred_table)
     elements.append(Spacer(1, 8))
 
-    # 3. Post-Prediction Visual Analytics (Confidence Breakdown & Drug-Likeness Radar)
-    elements.append(Paragraph("3. Post-Prediction Visual Analytics (Confidence Breakdown & Drug-Likeness Radar)", h2_style))
+    # 3. Post-Prediction Visual Analytics (2x2 Diagnostic Grid)
+    elements.append(Paragraph("3. Post-Prediction Visual Analytics", h2_style))
     try:
+        if fp_summary is None:
+            ok_fp, _, mol_fp = validate_smiles(smiles)
+            if ok_fp and mol_fp is not None:
+                fp_vec = generate_morgan_fingerprint(mol_fp)
+                fp_summary = compute_fingerprint_activation_summary(mol_fp, fp_vec)
+            else:
+                fp_summary = {}
+
         conf_png = generate_static_confidence_chart_png(predictions, width=3.5, height=2.0)
-        radar_png = generate_static_radar_chart_png(properties, compound_name=compound_name, width=3.5, height=2.0)
+        radar_png = generate_static_radar_chart_png(properties, compound_name=compound_name, width=3.5, height=2.1)
+        fp_png = generate_static_fp_density_chart_png(fp_summary, width=3.5, height=2.0)
+        ring_png = generate_static_ring_architecture_chart_png(fp_summary, width=3.5, height=2.0)
+
         conf_rl_img = RLImage(io.BytesIO(conf_png), width=3.5 * inch, height=2.0 * inch)
-        radar_rl_img = RLImage(io.BytesIO(radar_png), width=3.5 * inch, height=2.0 * inch)
-        charts_table = Table([[conf_rl_img, radar_rl_img]], colWidths=[3.65 * inch, 3.65 * inch])
+        radar_rl_img = RLImage(io.BytesIO(radar_png), width=3.5 * inch, height=2.1 * inch)
+        fp_rl_img = RLImage(io.BytesIO(fp_png), width=3.5 * inch, height=2.0 * inch)
+        ring_rl_img = RLImage(io.BytesIO(ring_png), width=3.5 * inch, height=2.0 * inch)
+
+        charts_table = Table(
+            [
+                [conf_rl_img, radar_rl_img],
+                [fp_rl_img, ring_rl_img],
+            ],
+            colWidths=[3.65 * inch, 3.65 * inch]
+        )
         charts_table.setStyle(TableStyle([
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
             ('LEFTPADDING', (0, 0), (-1, -1), 0),
             ('RIGHTPADDING', (0, 0), (-1, -1), 0),
-            ('TOPPADDING', (0, 0), (-1, -1), 2),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
         ]))
         elements.append(charts_table)
-        elements.append(Spacer(1, 8))
+        elements.append(Spacer(1, 6))
     except Exception as e:
         print(f"[PDFGenerator] Warning: Chart rendering skipped: {e}")
-
-    # 4. Table-RAG Discovery Synthesis
-    elements.append(Paragraph("4. Table-RAG Module Evidence-Grounded Scientific Synthesis", h2_style))
-    summary_clean = rag_summary or (
-        "The molecular candidate was evaluated using 2048-bit Morgan structural fingerprints extracted via RDKit. "
-        "The Classical Support Vector Machine and Random Forest classifiers exhibited consistent classification agreement. "
-        "The Quantum Support Vector Machine (QSVM) was mapped using a 4-qubit parameterized ZZ-feature map simulating "
-        "quantum kernel fidelity in Hilbert space. Predictions are computational results supporting candidate screening."
-    )
-    # Strip any Markdown formatting tags for clean ReportLab paragraph parsing
-    summary_clean = summary_clean.replace("### ", "").replace("`", "").replace("> [!NOTE]", "<b>Note:</b>")
-    summary_clean = summary_clean.replace("\n", "<br/>")
-
-    rag_box = Table([[Paragraph(summary_clean, body_style)]], colWidths=[7.3 * inch])
-    rag_box.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#F0F9FF')),
-        ('BOX', (0, 0), (-1, -1), 1, colors.HexColor('#BAE6FD')),
-        ('TOPPADDING', (0, 0), (-1, -1), 6),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-        ('LEFTPADDING', (0, 0), (-1, -1), 8),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
-    ]))
-    elements.append(rag_box)
 
     doc.build(elements)
     return buf.getvalue()

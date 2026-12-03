@@ -837,6 +837,8 @@ with tab3:
                     _pdf_kwargs["in_domain"] = cur.get("in_domain", True)
                     _pdf_kwargs["max_similarity"] = cur.get("max_similarity", None)
                     _pdf_kwargs["external_intel"] = cur.get("external_intel", None)
+                if "fp_summary" in _sig_params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in _sig_params.values()):
+                    _pdf_kwargs["fp_summary"] = cur.get("fp_summary", None)
                 pdf_bytes = _pdf_fn(**_pdf_kwargs)
                 st.download_button(
                     label="Export Official PDF Report (Active Molecule)",
