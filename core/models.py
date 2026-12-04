@@ -318,7 +318,8 @@ class QuantumKernelSVC(BaseEstimator, ClassifierMixin):
         self.kernel_sim_ = QuantumKernelSimulator(
             n_qubits=self.n_qubits, reps=self.reps, entanglement=self.entanglement
         )
-        K_train = self.kernel_sim_.compute_kernel_matrix(self.X_train_, self.X_train_)
+        self._train_states_ = self.kernel_sim_.compute_quantum_states(self.X_train_)
+        K_train = np.clip(np.abs(np.dot(self._train_states_, self._train_states_.conj().T)) ** 2, 0.0, 1.0)
         self.svc_ = SVC(
             kernel="precomputed", C=self.C, class_weight=self.class_weight,
             probability=self.probability, random_state=self.random_state
@@ -326,23 +327,38 @@ class QuantumKernelSVC(BaseEstimator, ClassifierMixin):
         self.svc_.fit(K_train, y)
         return self
 
+    def _compute_test_kernel(self, X: np.ndarray) -> np.ndarray:
+        X_arr = np.asarray(X, dtype=float)
+        train_states = getattr(self, "_train_states_", None)
+        if train_states is None:
+            train_states = self.kernel_sim_.compute_quantum_states(self.X_train_)
+            self._train_states_ = train_states
+        test_states = self.kernel_sim_.compute_quantum_states(X_arr)
+        return np.clip(np.abs(np.dot(test_states, train_states.conj().T)) ** 2, 0.0, 1.0)
+
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
-        K_test = self.kernel_sim_.compute_kernel_matrix(np.asarray(X, dtype=float), self.X_train_)
+        K_test = self._compute_test_kernel(X)
         return self.svc_.predict_proba(K_test)
 
+    def decision_and_predict(self, X: np.ndarray) -> Tuple[np.ndarray, np.ndarray, float]:
+        """Computes quantum kernel matrix once and returns (decision_values, predictions, mean_sv_fidelity)."""
+        K_test = self._compute_test_kernel(X)
+        dec = self.svc_.decision_function(K_test)
+        pred = self.svc_.predict(K_test)
+        sv_fid = float(np.mean(K_test[:, self.svc_.support_]))
+        return dec, pred, sv_fid
+
     def decision_function(self, X: np.ndarray) -> np.ndarray:
-        K_test = self.kernel_sim_.compute_kernel_matrix(np.asarray(X, dtype=float), self.X_train_)
+        K_test = self._compute_test_kernel(X)
         return self.svc_.decision_function(K_test)
 
     def predict(self, X: np.ndarray) -> np.ndarray:
-        K_test = self.kernel_sim_.compute_kernel_matrix(np.asarray(X, dtype=float), self.X_train_)
+        K_test = self._compute_test_kernel(X)
         return self.svc_.predict(K_test)
 
     def get_mean_fidelity(self, X: np.ndarray) -> float:
-        X_arr = np.asarray(X, dtype=float)
-        sv = self.X_train_[self.svc_.support_]
-        K_sv = self.kernel_sim_.compute_kernel_matrix(X_arr, sv)
-        return float(np.mean(K_sv))
+        K_test = self._compute_test_kernel(X)
+        return float(np.mean(K_test[:, self.svc_.support_]))
 
 
 def build_qsvm_pipeline(
@@ -554,12 +570,21 @@ class CancerDiscoveryModelManager:
                 continue
 
             t0 = time.perf_counter()
+            q_fid_override = None
             if m_key == "rf":
                 probs = clf.predict_proba(X)[0]
                 p_inactive = float(probs[0])
                 p_active = float(probs[1])
                 pred_label = 1 if p_active >= 0.50 else 0
                 decision_margin = round(float(p_active - 0.50), 3)
+            elif m_key == "qsvm" and hasattr(clf, "named_steps") and hasattr(clf.named_steps.get("qsvm"), "decision_and_predict"):
+                X_q = clf[:-1].transform(X)
+                dec_arr, pred_arr, q_fid_override = clf.named_steps["qsvm"].decision_and_predict(X_q)
+                dec_val = float(dec_arr[0])
+                pred_label = int(pred_arr[0])
+                p_active = float(1.0 / (1.0 + np.exp(-1.5 * dec_val)))
+                p_inactive = float(1.0 - p_active)
+                decision_margin = round(dec_val, 3)
             else:
                 dec_val = float(clf.decision_function(X)[0])
                 pred_label = int(clf.predict(X)[0])
@@ -585,7 +610,10 @@ class CancerDiscoveryModelManager:
             }
 
             if m_key == "qsvm":
-                entry["quantum_fidelity"] = round(self._compute_qsvm_fidelity(X), 4)
+                entry["quantum_fidelity"] = round(
+                    q_fid_override if q_fid_override is not None else self._compute_qsvm_fidelity(X),
+                    4
+                )
                 entry["qubits"] = 6
                 entry["hilbert_dimension"] = 64
 

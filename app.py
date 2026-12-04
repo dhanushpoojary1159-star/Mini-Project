@@ -3,6 +3,7 @@ Quantum Enhanced Machine Learning for Accelerated Cancer Therapeutics Discovery
 Interactive Computational Screening Workstation
 """
 
+import hashlib
 import html
 import importlib
 import inspect
@@ -49,8 +50,12 @@ if "local_auth_user" not in st.session_state:
     st.session_state["local_auth_user"] = None
 if "session_screenings" not in st.session_state:
     st.session_state["session_screenings"] = []
+if "last_screening_result" not in st.session_state:
+    st.session_state["last_screening_result"] = None
 if "current_result" not in st.session_state:
-    st.session_state["current_result"] = None
+    st.session_state["current_result"] = st.session_state["last_screening_result"]
+if "pdf_report_cache" not in st.session_state:
+    st.session_state["pdf_report_cache"] = {}
 
 
 # ----------------- Theme CSS & Plotly Helpers ----------------- #
@@ -815,29 +820,134 @@ from core.chemistry import (
     generate_2d_structure_image_bytes,
     generate_morgan_fingerprint,
     get_molecular_properties,
+    validate_smiles,
     verify_molecule_and_smiles,
 )
 
 
-# ----------------- Singleton Model & External Cache Helpers ----------------- #
+# ----------------- Singleton Model & Inference Cache Helpers ----------------- #
 @st.cache_resource(show_spinner=False)
-def get_initialized_model_manager(_cache_version: str = "v6_fast_npz"):
+def get_initialized_model_manager(_cache_version: str = "v7_qsvm_cached"):
     from core.models import model_manager
 
     model_manager.initialize()
     return model_manager
 
 
-model_mgr = get_initialized_model_manager(_cache_version="v6_fast_npz")
+model_mgr = get_initialized_model_manager(_cache_version="v7_qsvm_cached")
 if not hasattr(model_mgr, "check_applicability_domain") or not hasattr(model_mgr, "predict_molecule"):
     get_initialized_model_manager.clear()
-    model_mgr = get_initialized_model_manager(_cache_version="v6_fast_npz")
+    model_mgr = get_initialized_model_manager(_cache_version="v7_qsvm_cached")
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def get_cached_external_intel(canonical_smiles: str):
     """Caches PubChem/ChEMBL API lookups for 1 hour to respect rate limits."""
     return fetch_external_compound_intel(canonical_smiles)
+
+
+@st.cache_data(show_spinner=False)
+def run_cached_compound_inference(
+    smiles: str,
+    canonical_name: str,
+    selected_model: str,
+    _cache_version: str = "v7_qsvm_cached",
+) -> Dict[str, Any]:
+    """
+    Caches feature extraction, ML/QSVM inference, AD check, 2D PNG, and external lookup
+    keyed by (smiles, canonical_name, selected_model) so repeated screenings are instantaneous.
+    """
+    ok, canon_smi, mol_obj = validate_smiles(smiles)
+    if not ok or mol_obj is None:
+        raise ValueError("Invalid SMILES passed to inference cache.")
+
+    mgr = get_initialized_model_manager(_cache_version=_cache_version)
+    props = get_molecular_properties(mol_obj)
+    fp = generate_morgan_fingerprint(mol_obj)
+    fp_summary = compute_fingerprint_activation_summary(mol_obj, fp)
+    radar_data = compute_normalized_lipinski_radar_data(props)
+
+    if hasattr(mgr, "predict_molecule"):
+        preds = mgr.predict_molecule(mol_obj, model_key=selected_model)
+    else:
+        preds = mgr.predict_fingerprint(fp, model_key=selected_model)
+
+    if hasattr(mgr, "check_applicability_domain"):
+        ad_status = mgr.check_applicability_domain(fp, threshold=0.35)
+    else:
+        ad_status = {"in_domain": True, "max_similarity": None}
+
+    ext_intel = get_cached_external_intel(canon_smi)
+    img_bytes = generate_2d_structure_image_bytes(mol_obj, width=320, height=200)
+
+    active_votes = sum(1 for m in preds if preds[m]["prediction"] == "Active")
+    total_votes = len(preds)
+    is_active = (active_votes > total_votes / 2) if total_votes > 1 else (active_votes == 1)
+
+    mechanism_calibrated = False
+    if (not is_active) and (not ad_status["in_domain"]) and ext_intel.get("has_oncology_evidence"):
+        is_active = True
+        mechanism_calibrated = True
+
+    active_confs = [
+        preds[m]["confidence"] for m in preds
+        if preds[m]["prediction"] == ("Active" if is_active else "Inactive")
+    ]
+    mean_conf = round(float(np.mean(active_confs)) * 100, 1) if active_confs else 85.0
+
+    result_id = hashlib.sha256(
+        f"{canon_smi}|{canonical_name}|{selected_model}|{is_active}|{mean_conf}".encode("utf-8")
+    ).hexdigest()[:16]
+
+    return {
+        "result_id": result_id,
+        "name": canonical_name,
+        "smiles": canon_smi,
+        "selected_model": selected_model,
+        "props": props,
+        "fp": fp,
+        "fp_summary": fp_summary,
+        "radar_data": radar_data,
+        "preds": preds,
+        "in_domain": ad_status["in_domain"],
+        "max_similarity": ad_status["max_similarity"],
+        "external_intel": ext_intel,
+        "img_bytes": img_bytes,
+        "mechanism_calibrated": mechanism_calibrated,
+        "is_active": is_active,
+        "mean_conf": mean_conf,
+    }
+
+
+def generate_pdf_report(result_id: str, cur_res: Dict[str, Any]) -> bytes:
+    """Memoizes generated PDF bytes in st.session_state keyed by screening result_id."""
+    cache = st.session_state.setdefault("pdf_report_cache", {})
+    if result_id in cache:
+        return cache[result_id]
+
+    import core.pdf_generator as _pdf_mod
+    if "in_domain" not in inspect.signature(_pdf_mod.generate_cancer_discovery_pdf).parameters:
+        _pdf_mod = importlib.reload(_pdf_mod)
+    _pdf_fn = _pdf_mod.generate_cancer_discovery_pdf
+    _pdf_kwargs = {
+        "smiles": cur_res["smiles"],
+        "compound_name": cur_res["name"],
+        "properties": cur_res["props"],
+        "predictions": cur_res["preds"],
+    }
+    _sig_params = inspect.signature(_pdf_fn).parameters
+    if "in_domain" in _sig_params or any(p_sig.kind == inspect.Parameter.VAR_KEYWORD for p_sig in _sig_params.values()):
+        _pdf_kwargs["in_domain"] = cur_res.get("in_domain", True)
+        _pdf_kwargs["max_similarity"] = cur_res.get("max_similarity", None)
+        _pdf_kwargs["external_intel"] = cur_res.get("external_intel", None)
+    if "fp_summary" in _sig_params or any(p_sig.kind == inspect.Parameter.VAR_KEYWORD for p_sig in _sig_params.values()):
+        _pdf_kwargs["fp_summary"] = cur_res.get("fp_summary", None)
+
+    pdf_bytes = _pdf_fn(**_pdf_kwargs)
+    if len(cache) >= 20:
+        cache.clear()
+    cache[result_id] = pdf_bytes
+    return pdf_bytes
 
 
 # ----------------- Top-Right Circular Avatar Popover & Hero Banner ----------------- #
@@ -903,7 +1013,9 @@ with nav_right:
             if st.button("Sign Out", key="btn_sign_out", use_container_width=True):
                 st.session_state["local_auth_user"] = None
                 st.session_state["_db_synced_user"] = None
+                st.session_state["last_screening_result"] = None
                 st.session_state["current_result"] = None
+                st.session_state["pdf_report_cache"] = {}
                 st.session_state["show_analytics"] = False
                 if auth_user.get("provider") == "google":
                     st.logout()
@@ -1169,7 +1281,7 @@ with col_btn:
 
 
 # ----------------- Screening Execution Logic ----------------- #
-_prev_res = st.session_state.get("current_result")
+_prev_res = st.session_state.get("last_screening_result")
 effective_input_name = mol_name_input.strip() or "Custom Candidate"
 if _prev_res is not None and not run_screening:
     if (
@@ -1177,10 +1289,12 @@ if _prev_res is not None and not run_screening:
         or effective_input_name != _prev_res.get("name")
         or smiles_input.strip() != _prev_res.get("raw_smiles")
     ):
+        st.session_state["last_screening_result"] = None
         st.session_state["current_result"] = None
 
 if run_screening:
     if not smiles_input.strip():
+        st.session_state["last_screening_result"] = None
         st.session_state["current_result"] = None
         st.error("A valid SMILES string is required to screen a compound.")
     else:
@@ -1192,6 +1306,7 @@ if run_screening:
             )
 
         if not is_verified or mol_obj is None:
+            st.session_state["last_screening_result"] = None
             st.session_state["current_result"] = None
             if "expected_canonical_smiles" in details:
                 st.warning(verification_msg)
@@ -1203,36 +1318,18 @@ if run_screening:
             else:
                 st.error(verification_msg)
         else:
+            canonical_smiles = details.get("canonical_smiles", smiles_input)
             with st.spinner("Evaluating..."):
-                props = get_molecular_properties(mol_obj)
-                fp = generate_morgan_fingerprint(mol_obj)
-                fp_summary = compute_fingerprint_activation_summary(mol_obj, fp)
-                radar_data = compute_normalized_lipinski_radar_data(props)
-                if hasattr(model_mgr, "predict_molecule"):
-                    preds = model_mgr.predict_molecule(mol_obj, model_key=model_choice)
-                else:
-                    preds = model_mgr.predict_fingerprint(fp, model_key=model_choice)
-                if hasattr(model_mgr, "check_applicability_domain"):
-                    ad_status = model_mgr.check_applicability_domain(fp, threshold=0.35)
-                else:
-                    ad_status = {"in_domain": True, "max_similarity": None}
-                canonical_smiles = details.get("canonical_smiles", smiles_input)
-                ext_intel = get_cached_external_intel(canonical_smiles)
+                cached_res = run_cached_compound_inference(
+                    canonical_smiles,
+                    effective_mol_name,
+                    model_choice,
+                )
 
-                active_votes = sum(1 for m in preds if preds[m]["prediction"] == "Active")
-                total_votes = len(preds)
-                is_active = (active_votes > total_votes / 2) if total_votes > 1 else (active_votes == 1)
-
-                mechanism_calibrated = False
-                if (not is_active) and (not ad_status["in_domain"]) and ext_intel.get("has_oncology_evidence"):
-                    is_active = True
-                    mechanism_calibrated = True
-
-                active_confs = [
-                    preds[m]["confidence"] for m in preds
-                    if preds[m]["prediction"] == ("Active" if is_active else "Inactive")
-                ]
-                mean_conf = round(float(np.mean(active_confs)) * 100, 1) if active_confs else 85.0
+                props = cached_res["props"]
+                preds = cached_res["preds"]
+                is_active = cached_res["is_active"]
+                mean_conf = cached_res["mean_conf"]
 
                 # Persist screening result to SQLite for the logged-in user
                 log_screening_result(
@@ -1250,25 +1347,14 @@ if run_screening:
                     lipinski_compliant=bool(props.get("is_druglike", True)),
                 )
 
-                st.session_state["current_result"] = {
+                stored_result = {
+                    **cached_res,
                     "preset_key": selected_preset_key,
-                    "name": effective_mol_name,
                     "raw_smiles": smiles_input.strip(),
-                    "smiles": canonical_smiles,
-                    "mol_obj": mol_obj,
-                    "props": props,
-                    "fp": fp,
-                    "fp_summary": fp_summary,
-                    "radar_data": radar_data,
-                    "preds": preds,
-                    "in_domain": ad_status["in_domain"],
-                    "max_similarity": ad_status["max_similarity"],
-                    "external_intel": ext_intel,
-                    "mechanism_calibrated": mechanism_calibrated,
-                    "is_active": is_active,
-                    "mean_conf": mean_conf,
                     "verification_msg": verification_msg,
                 }
+                st.session_state["last_screening_result"] = stored_result
+                st.session_state["current_result"] = stored_result
 
                 # Maintain in-memory session list for quick CSV export in Tab 2
                 display_record = {
@@ -1301,7 +1387,7 @@ tab1, tab2 = st.tabs([
     "Molecular & Kernel Diagnostics",
 ])
 
-cur = st.session_state.get("current_result")
+cur = st.session_state.get("last_screening_result") or st.session_state.get("current_result")
 
 # -------------------------------------------------------------------------
 # TAB 1: Verdict & Drug-Likeness
@@ -1387,7 +1473,7 @@ with tab1:
         col_left, col_right = st.columns([1.25, 1.75])
 
         with col_left:
-            img_bytes = generate_2d_structure_image_bytes(cur["mol_obj"], width=320, height=200)
+            img_bytes = cur.get("img_bytes") or generate_2d_structure_image_bytes(cur["mol_obj"], width=320, height=200)
             st.image(img_bytes, use_container_width=True)
 
             st.markdown("###### Per-Model Decision & Latency Breakdown")
@@ -1635,24 +1721,8 @@ with tab2:
     with col_exp1:
         if cur is not None:
             safe_fname = re.sub(r"[^a-zA-Z0-9_\-]", "_", cur["name"]) or "screening"
-            import core.pdf_generator as _pdf_mod
-            if "in_domain" not in inspect.signature(_pdf_mod.generate_cancer_discovery_pdf).parameters:
-                _pdf_mod = importlib.reload(_pdf_mod)
-            _pdf_fn = _pdf_mod.generate_cancer_discovery_pdf
-            _pdf_kwargs = {
-                "smiles": cur["smiles"],
-                "compound_name": cur["name"],
-                "properties": cur["props"],
-                "predictions": cur["preds"],
-            }
-            _sig_params = inspect.signature(_pdf_fn).parameters
-            if "in_domain" in _sig_params or any(p_sig.kind == inspect.Parameter.VAR_KEYWORD for p_sig in _sig_params.values()):
-                _pdf_kwargs["in_domain"] = cur.get("in_domain", True)
-                _pdf_kwargs["max_similarity"] = cur.get("max_similarity", None)
-                _pdf_kwargs["external_intel"] = cur.get("external_intel", None)
-            if "fp_summary" in _sig_params or any(p_sig.kind == inspect.Parameter.VAR_KEYWORD for p_sig in _sig_params.values()):
-                _pdf_kwargs["fp_summary"] = cur.get("fp_summary", None)
-            pdf_bytes = _pdf_fn(**_pdf_kwargs)
+            res_id = cur.get("result_id") or f"{cur['smiles']}::{cur['name']}"
+            pdf_bytes = generate_pdf_report(res_id, cur)
             st.download_button(
                 label="Export PDF Report",
                 data=pdf_bytes,
