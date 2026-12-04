@@ -16,6 +16,7 @@
       --bg-input: #F8FAFC;
       --bg-hover: #EEF3F1;
       --border-color: #CBD5D1;
+      --border-crisp: #CBD5D1;
       --auth-border: #E2E8F0;
       --hero-bg: #CCFBF1;
       --hero-accent: #0D9488;
@@ -25,6 +26,7 @@
       --accent-btn-hover: #0F766E;
       --accent-soft: #CCFBF1;
       --text-primary: #0F172A;
+      --text-main: #0F172A;
       --text-secondary: #334155;
       --text-muted: #64748B;
       --active-bg: #DCFCE7;
@@ -46,6 +48,7 @@
       --bg-input: #202B29;
       --bg-hover: #253331;
       --border-color: #2A3836;
+      --border-crisp: #2A3836;
       --auth-border: #2A2F3A;
       --hero-bg: #132E2C;
       --hero-accent: #2DD4BF;
@@ -55,6 +58,7 @@
       --accent-btn-hover: #0F766E;
       --accent-soft: #132E2C;
       --text-primary: #F8FAFC;
+      --text-main: #F8FAFC;
       --text-secondary: #E2E8F0;
       --text-muted: #94A3B8;
       --active-bg: #064E3B;
@@ -644,6 +648,51 @@
       color: var(--text-primary);
     }
 
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .card-header .card-title {
+      margin: 0;
+      min-width: 0;
+    }
+
+    .card-toolbar {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .tool-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1.5px solid var(--border-crisp);
+      border-radius: 7px;
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .tool-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--bg-hover);
+    }
+
     .svg-box {
       background: #FFFFFF;
       border: 1px solid var(--border-color);
@@ -655,6 +704,28 @@
       height: 165px;
       margin-bottom: 8px;
       overflow: hidden;
+      position: relative;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .svg-box.dragging {
+      cursor: grabbing;
+    }
+
+    .svg-stage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+      transition: transform 0.15s ease;
+    }
+
+    .svg-box.dragging .svg-stage {
+      transition: none;
     }
 
     .svg-box svg {
@@ -663,6 +734,147 @@
       width: auto;
       height: auto;
       display: block;
+      pointer-events: none;
+    }
+
+    .chart-zoom-wrap {
+      width: 100%;
+      min-width: 0;
+      overflow: hidden;
+      border-radius: 8px;
+    }
+
+    .chart-zoom-wrap .chart-box {
+      transform-origin: center center;
+      transition: transform 0.15s ease;
+    }
+
+    /* ---------------- Full-Screen Lightbox Modal ---------------- */
+    .lightbox-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(10, 15, 14, 0.82);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .lightbox-card {
+      width: 94vw;
+      height: 86vh;
+      max-width: 1400px;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-crisp);
+      border-radius: 16px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    .lightbox-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 10px;
+    }
+
+    .lightbox-title {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .lightbox-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lightbox-close-btn {
+      height: 28px;
+      padding: 0 12px;
+      border: 1.5px solid var(--border-crisp);
+      border-radius: 7px;
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .lightbox-close-btn:hover {
+      border-color: #EF4444;
+      color: #EF4444;
+    }
+
+    .lightbox-body {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox-svg-box {
+      width: 100%;
+      height: 100%;
+      background: #FFFFFF;
+      border: 1px solid var(--border-crisp);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .lightbox-svg-box.dragging {
+      cursor: grabbing;
+    }
+
+    .lightbox-svg-box svg {
+      max-width: 86%;
+      max-height: 86%;
+      width: auto;
+      height: auto;
+      display: block;
+      pointer-events: none;
+    }
+
+    .lightbox-plot-wrap {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox-plot {
+      width: 100%;
+      height: 100%;
+      transform-origin: center center;
+      transition: transform 0.15s ease;
     }
 
     .smiles-pill {
@@ -1126,19 +1338,45 @@
 
           <div class="three-col">
             <div class="card">
-              <h2 class="card-title">2D Molecular Structure</h2>
-              <div id="structure-svg-box" class="svg-box"></div>
+              <div class="card-header">
+                <h2 class="card-title">2D Molecular Structure</h2>
+                <div class="card-toolbar" data-visual="structure">
+                  <button class="tool-btn" data-action="zoom-in" type="button" title="Zoom In" aria-label="Zoom in 2D structure">+</button>
+                  <button class="tool-btn" data-action="zoom-out" type="button" title="Zoom Out" aria-label="Zoom out 2D structure">−</button>
+                  <button class="tool-btn" data-action="reset" type="button" title="Reset Zoom" aria-label="Reset 2D structure zoom">↺</button>
+                  <button class="tool-btn" data-action="fullscreen" type="button" title="Full Screen" aria-label="Expand 2D structure">⛶</button>
+                </div>
+              </div>
+              <div id="structure-svg-box" class="svg-box">
+                <div id="structure-svg-stage" class="svg-stage"></div>
+              </div>
               <div id="canonical-smiles-pill" class="smiles-pill"></div>
               <div id="external-intel-box" class="intel-box"></div>
             </div>
 
             <div class="card">
-              <h2 class="card-title">Model Confidence Comparison</h2>
+              <div class="card-header">
+                <h2 class="card-title">Model Confidence Comparison</h2>
+                <div class="card-toolbar" data-visual="confidence">
+                  <button class="tool-btn" data-action="zoom-in" type="button" title="Zoom In" aria-label="Zoom in model confidence chart">+</button>
+                  <button class="tool-btn" data-action="zoom-out" type="button" title="Zoom Out" aria-label="Zoom out model confidence chart">−</button>
+                  <button class="tool-btn" data-action="reset" type="button" title="Reset Zoom" aria-label="Reset model confidence zoom">↺</button>
+                  <button class="tool-btn" data-action="fullscreen" type="button" title="Full Screen" aria-label="Expand model confidence chart">⛶</button>
+                </div>
+              </div>
               <div id="model-confidence-chart" class="chart-box"></div>
             </div>
 
             <div class="card">
-              <h2 class="card-title">Oral Drug-Likeness Radar</h2>
+              <div class="card-header">
+                <h2 class="card-title">Oral Drug-Likeness Radar</h2>
+                <div class="card-toolbar" data-visual="radar">
+                  <button class="tool-btn" data-action="zoom-in" type="button" title="Zoom In" aria-label="Zoom in radar chart">+</button>
+                  <button class="tool-btn" data-action="zoom-out" type="button" title="Zoom Out" aria-label="Zoom out radar chart">−</button>
+                  <button class="tool-btn" data-action="reset" type="button" title="Reset Zoom" aria-label="Reset radar zoom">↺</button>
+                  <button class="tool-btn" data-action="fullscreen" type="button" title="Full Screen" aria-label="Expand radar chart">⛶</button>
+                </div>
+              </div>
               <div id="radar-chart" class="chart-box"></div>
             </div>
           </div>
@@ -1172,11 +1410,29 @@
 
           <div class="two-col">
             <div class="card">
-              <h2 class="card-title">Morgan Fingerprint Bit Activation</h2>
-              <div id="fp-donut-chart" class="chart-box"></div>
+              <div class="card-header">
+                <h2 class="card-title">Morgan Fingerprint Bit Activation</h2>
+                <div class="card-toolbar" data-visual="donut">
+                  <button class="tool-btn" data-action="zoom-in" type="button" title="Zoom In" aria-label="Zoom in fingerprint donut">+</button>
+                  <button class="tool-btn" data-action="zoom-out" type="button" title="Zoom Out" aria-label="Zoom out fingerprint donut">−</button>
+                  <button class="tool-btn" data-action="reset" type="button" title="Reset Zoom" aria-label="Reset fingerprint donut zoom">↺</button>
+                  <button class="tool-btn" data-action="fullscreen" type="button" title="Full Screen" aria-label="Expand fingerprint donut">⛶</button>
+                </div>
+              </div>
+              <div class="chart-zoom-wrap">
+                <div id="fp-donut-chart" class="chart-box"></div>
+              </div>
             </div>
             <div class="card">
-              <h2 class="card-title">Ring Architecture</h2>
+              <div class="card-header">
+                <h2 class="card-title">Ring Architecture</h2>
+                <div class="card-toolbar" data-visual="rings">
+                  <button class="tool-btn" data-action="zoom-in" type="button" title="Zoom In" aria-label="Zoom in ring architecture chart">+</button>
+                  <button class="tool-btn" data-action="zoom-out" type="button" title="Zoom Out" aria-label="Zoom out ring architecture chart">−</button>
+                  <button class="tool-btn" data-action="reset" type="button" title="Reset Zoom" aria-label="Reset ring architecture zoom">↺</button>
+                  <button class="tool-btn" data-action="fullscreen" type="button" title="Full Screen" aria-label="Expand ring architecture chart">⛶</button>
+                </div>
+              </div>
               <div id="ring-arch-chart" class="chart-box"></div>
             </div>
           </div>
@@ -1241,6 +1497,31 @@
     </main>
   </div>
 
+  <!-- ================= FULL-SCREEN LIGHTBOX MODAL ================= -->
+  <div id="lightbox-modal" class="lightbox-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+    <div class="lightbox-card">
+      <div class="lightbox-header">
+        <h3 id="lightbox-title" class="lightbox-title">Visual Inspection</h3>
+        <div class="lightbox-actions">
+          <div id="lightbox-toolbar" class="card-toolbar">
+            <button id="lb-zoom-in" class="tool-btn" type="button" title="Zoom In" aria-label="Modal Zoom In">+</button>
+            <button id="lb-zoom-out" class="tool-btn" type="button" title="Zoom Out" aria-label="Modal Zoom Out">−</button>
+            <button id="lb-reset" class="tool-btn" type="button" title="Reset Zoom" aria-label="Modal Reset Zoom">↺</button>
+          </div>
+          <button id="lightbox-close-btn" class="lightbox-close-btn" type="button" aria-label="Close Full Screen">✕ Close</button>
+        </div>
+      </div>
+      <div class="lightbox-body">
+        <div id="lightbox-svg-box" class="lightbox-svg-box hidden">
+          <div id="lightbox-svg-stage" class="svg-stage"></div>
+        </div>
+        <div id="lightbox-plot-wrap" class="lightbox-plot-wrap hidden">
+          <div id="lightbox-plot" class="lightbox-plot"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     const state = {
       user: null,
@@ -1251,7 +1532,185 @@
       currentView: "workstation",
       timeframe: "all",
       analyticsData: null,
+      zooms: { structure: 1.0, confidence: 1.0, radar: 1.0, donut: 1.0, rings: 1.0 },
+      svgPan: { x: 0, y: 0 },
+      chartSpecs: {},
+      visualBounds: { confidence: 115, radar: 1.4, rings: 4 },
+      lightboxKey: null,
+      modalZoom: 1.0,
+      modalSvgPan: { x: 0, y: 0 },
     };
+
+    const VISUAL_META = {
+      structure: { title: "2D Molecular Structure", type: "svg", targetId: "structure-svg-box", stageId: "structure-svg-stage" },
+      confidence: { title: "Model Confidence Comparison", type: "bar", targetId: "model-confidence-chart" },
+      radar: { title: "Oral Drug-Likeness Radar", type: "radar", targetId: "radar-chart" },
+      donut: { title: "Morgan Fingerprint Bit Activation", type: "donut", targetId: "fp-donut-chart" },
+      rings: { title: "Ring Architecture", type: "bar", targetId: "ring-arch-chart" },
+    };
+
+    function cloneSpec(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function clampZoom(val) {
+      return Math.min(2.5, Math.max(0.75, Math.round(val * 100) / 100));
+    }
+
+    function applyVisualZoom(key, zoomLevel, isModal = false) {
+      const meta = VISUAL_META[key];
+      if (!meta) return;
+      const z = clampZoom(zoomLevel);
+
+      if (meta.type === "svg") {
+        const stage = $(isModal ? "lightbox-svg-stage" : meta.stageId);
+        const pan = isModal ? state.modalSvgPan : state.svgPan;
+        if (stage) {
+          stage.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${z})`;
+        }
+        return;
+      }
+
+      const plotEl = $(isModal ? "lightbox-plot" : meta.targetId);
+      if (!plotEl) return;
+
+      if (meta.type === "donut") {
+        plotEl.style.transform = `scale(${z})`;
+        return;
+      }
+
+      if (window.Plotly && plotEl.data) {
+        const baseMax = state.visualBounds[key] || (meta.type === "radar" ? 1.4 : 115);
+        const newMax = Number((baseMax / z).toFixed(3));
+        if (meta.type === "bar") {
+          Plotly.relayout(plotEl, { "yaxis.range": [0, newMax] });
+        } else if (meta.type === "radar") {
+          Plotly.relayout(plotEl, { "polar.radialaxis.range": [0, newMax] });
+        }
+      }
+    }
+
+    function handleVisualAction(key, action, isModal = false) {
+      if (!VISUAL_META[key]) return;
+      if (action === "fullscreen") {
+        openLightbox(key);
+        return;
+      }
+
+      let current = isModal ? state.modalZoom : (state.zooms[key] ?? 1.0);
+      if (action === "zoom-in") current = clampZoom(current + 0.25);
+      else if (action === "zoom-out") current = clampZoom(current - 0.25);
+      else if (action === "reset") {
+        current = 1.0;
+        if (key === "structure") {
+          if (isModal) state.modalSvgPan = { x: 0, y: 0 };
+          else state.svgPan = { x: 0, y: 0 };
+        }
+      }
+
+      if (isModal) state.modalZoom = current;
+      else state.zooms[key] = current;
+      applyVisualZoom(key, current, isModal);
+    }
+
+    function openLightbox(key) {
+      const meta = VISUAL_META[key];
+      if (!meta || !state.lastResult) return;
+
+      state.lightboxKey = key;
+      state.modalZoom = state.zooms[key] ?? 1.0;
+      state.modalSvgPan = { x: 0, y: 0 };
+
+      $("lightbox-title").textContent = `${meta.title} — ${state.lastResult.compound_name}`;
+      $("lightbox-modal").classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+
+      if (meta.type === "svg") {
+        $("lightbox-plot-wrap").classList.add("hidden");
+        $("lightbox-svg-box").classList.remove("hidden");
+        $("lightbox-svg-stage").innerHTML = state.lastResult.structure_svg || "<p style='color:#0F172A;'>Structure unavailable</p>";
+        applyVisualZoom(key, state.modalZoom, true);
+        return;
+      }
+
+      $("lightbox-svg-box").classList.add("hidden");
+      $("lightbox-plot-wrap").classList.remove("hidden");
+
+      const spec = state.chartSpecs[key];
+      if (spec && window.Plotly) {
+        const modalTraces = cloneSpec(spec.traces);
+        const modalLayout = cloneSpec(spec.layout);
+        modalLayout.autosize = true;
+        modalLayout.font = { ...(modalLayout.font || {}), size: 13 };
+        if (meta.type === "radar") {
+          modalLayout.margin = { t: 44, r: 64, b: 64, l: 64 };
+          modalLayout.legend = { ...(modalLayout.legend || {}), y: -0.14 };
+        } else if (meta.type === "donut") {
+          modalLayout.margin = { t: 36, r: 36, b: 72, l: 36 };
+          modalLayout.legend = { ...(modalLayout.legend || {}), y: -0.10, font: { ...(modalLayout.legend?.font || {}), size: 13 } };
+        } else {
+          modalLayout.margin = { t: 48, r: 36, b: 72, l: 56 };
+          if (key === "confidence") {
+            modalLayout.legend = { orientation: "h", y: 1.12, x: 0.5, xanchor: "center", font: { color: plotlyColors().text, size: 13 } };
+          }
+        }
+        $("lightbox-plot").style.transform = "scale(1)";
+        Plotly.newPlot("lightbox-plot", modalTraces, modalLayout, { responsive: true, displayModeBar: false });
+        requestAnimationFrame(() => {
+          Plotly.Plots.resize($("lightbox-plot"));
+          applyVisualZoom(key, state.modalZoom, true);
+        });
+      }
+    }
+
+    function closeLightbox() {
+      state.lightboxKey = null;
+      $("lightbox-modal").classList.add("hidden");
+      document.body.style.overflow = "";
+      if ($("lightbox-plot") && window.Plotly && $("lightbox-plot").data) {
+        Plotly.purge("lightbox-plot");
+      }
+    }
+
+    function setupPanViewport(boxEl, getPan, setPan, getZoom, applyFn) {
+      if (!boxEl) return;
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let origPan = { x: 0, y: 0 };
+
+      boxEl.addEventListener("pointerdown", (e) => {
+        if (getZoom() <= 1.0 && origPan.x === 0 && origPan.y === 0) {
+          // Still allow gentle panning at any zoom, or only capture pointer cleanly
+        }
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        origPan = { ...getPan() };
+        boxEl.classList.add("dragging");
+        if (boxEl.setPointerCapture) boxEl.setPointerCapture(e.pointerId);
+      });
+
+      boxEl.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        setPan({ x: origPan.x + dx, y: origPan.y + dy });
+        applyFn();
+      });
+
+      const endDrag = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        boxEl.classList.remove("dragging");
+        if (e && boxEl.releasePointerCapture && boxEl.hasPointerCapture?.(e.pointerId)) {
+          boxEl.releasePointerCapture(e.pointerId);
+        }
+      };
+
+      boxEl.addEventListener("pointerup", endDrag);
+      boxEl.addEventListener("pointercancel", endDrag);
+    }
 
     const $ = (id) => document.getElementById(id);
 
@@ -1487,7 +1946,10 @@
       $("badge-domain").textContent = domainLabel;
 
       // 2D Structure SVG & SMILES
-      $("structure-svg-box").innerHTML = data.structure_svg || "<p style='color:#0F172A;'>Structure unavailable</p>";
+      state.zooms = { structure: 1.0, confidence: 1.0, radar: 1.0, donut: 1.0, rings: 1.0 };
+      state.svgPan = { x: 0, y: 0 };
+      $("structure-svg-stage").innerHTML = data.structure_svg || "<p style='color:#0F172A;'>Structure unavailable</p>";
+      applyVisualZoom("structure", 1.0, false);
       $("canonical-smiles-pill").textContent = `Canonical SMILES: ${data.canonical_smiles}`;
 
       const intel = data.external_intel || {};
@@ -1589,7 +2051,7 @@
       const pActiveVals = keys.map((k) => Number((Number(preds[k].p_active || 0) * 100).toFixed(1)));
       const pInactiveVals = keys.map((k) => Number((Number(preds[k].p_inactive || 0) * 100).toFixed(1)));
 
-      Plotly.newPlot("model-confidence-chart", [
+      const confTraces = [
         {
           type: "bar",
           name: "Active Prob.",
@@ -1608,7 +2070,8 @@
           text: pInactiveVals.map((v) => `${v}%`),
           textposition: "outside",
         },
-      ], {
+      ];
+      const confLayout = {
         ...baseLayout,
         autosize: true,
         barmode: "group",
@@ -1631,7 +2094,10 @@
         legend: isMobile
           ? { orientation: "h", y: 1.18, x: 0.5, xanchor: "center", font: { color: c.text, size: 11 } }
           : { orientation: "h", y: -0.20, x: 0.5, xanchor: "center", font: { color: c.text } },
-      }, { displayModeBar: false, responsive: true });
+      };
+      state.visualBounds.confidence = 115;
+      state.chartSpecs.confidence = { traces: confTraces, layout: confLayout };
+      Plotly.newPlot("model-confidence-chart", confTraces, confLayout, { displayModeBar: false, responsive: true });
 
       // 2. Oral Drug-Likeness Radar Chart (Tab 1 Right)
       const rData = data.radar_data || {};
@@ -1640,9 +2106,9 @@
       const rCats = isMobile ? mobileCats : desktopCats;
       const rVals = rData.normalized_values || [0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
       const limitRing = rCats.map(() => 1.0);
-      const maxVal = Math.max(1.25, ...rVals);
+      const maxVal = Math.max(1.4, ...rVals);
 
-      Plotly.newPlot("radar-chart", [
+      const radarTraces = [
         {
           type: "scatterpolar",
           r: [...limitRing, limitRing[0]],
@@ -1660,7 +2126,8 @@
           line: { color: c.accent, width: 2.5 },
           name: data.compound_name,
         },
-      ], {
+      ];
+      const radarLayout = {
         ...baseLayout,
         autosize: true,
         margin: isMobile ? { l: 48, r: 48, t: 32, b: 54 } : { t: 18, r: 36, b: 36, l: 36 },
@@ -1672,7 +2139,10 @@
         legend: isMobile
           ? { orientation: "h", y: -0.22, x: 0.5, xanchor: "center", font: { color: c.text, size: 11 } }
           : { orientation: "h", y: -0.18, x: 0.5, xanchor: "center", font: { color: c.text } },
-      }, { displayModeBar: false, responsive: true });
+      };
+      state.visualBounds.radar = maxVal;
+      state.chartSpecs.radar = { traces: radarTraces, layout: radarLayout };
+      Plotly.newPlot("radar-chart", radarTraces, radarLayout, { displayModeBar: false, responsive: true });
 
       // 3. Morgan Fingerprint Bit Activation Donut (Tab 2 Left — legend below ring)
       const fpSum = data.fingerprint_summary || {};
@@ -1680,7 +2150,7 @@
       const inactiveBits = Number(fpSum.inactive_bits ?? Math.max(0, 2048 - activeBits));
       const emptyBitColor = state.theme === "dark" ? "#334155" : "#CBD5E1";
 
-      Plotly.newPlot("fp-donut-chart", [{
+      const donutTraces = [{
         type: "pie",
         hole: 0.56,
         labels: ["Active Bits (1)", "Inactive Bits (0)"],
@@ -1689,8 +2159,10 @@
         textinfo: "percent",
         hoverinfo: "label+value+percent",
         sort: false,
-      }], {
+      }];
+      const donutLayout = {
         ...baseLayout,
+        autosize: true,
         margin: { t: 10, r: 16, b: 48, l: 16 },
         legend: {
           orientation: "h",
@@ -1700,7 +2172,10 @@
           yanchor: "top",
           font: { color: c.text, size: 11 },
         },
-      }, { displayModeBar: false, responsive: true });
+      };
+      state.chartSpecs.donut = { traces: donutTraces, layout: donutLayout };
+      $("fp-donut-chart").style.transform = "scale(1)";
+      Plotly.newPlot("fp-donut-chart", donutTraces, donutLayout, { displayModeBar: false, responsive: true });
 
       // 4. Ring Architecture Bar Chart (Tab 2 Right — Multi-Color Palette + ~18% Top Headroom)
       const ringLabels = [
@@ -1723,7 +2198,7 @@
       const maxRingVal = Math.max(1, ...ringValues);
       const ringYMax = Math.max(1.25, Number((maxRingVal * 1.18 + 0.15).toFixed(2)));
 
-      Plotly.newPlot("ring-arch-chart", [{
+      const ringTraces = [{
         type: "bar",
         x: ringLabels,
         y: ringValues,
@@ -1731,7 +2206,8 @@
         text: ringValues,
         textposition: "outside",
         cliponaxis: false,
-      }], {
+      }];
+      const ringLayout = {
         ...baseLayout,
         autosize: true,
         margin: isMobile ? { l: 34, r: 12, t: 20, b: 64 } : { l: 42, r: 16, t: 18, b: 52 },
@@ -1746,7 +2222,14 @@
           tickangle: isMobile ? -35 : -20,
           automargin: true,
         },
-      }, { responsive: true, displayModeBar: false });
+      };
+      state.visualBounds.rings = ringYMax;
+      state.chartSpecs.rings = { traces: ringTraces, layout: ringLayout };
+      Plotly.newPlot("ring-arch-chart", ringTraces, ringLayout, { responsive: true, displayModeBar: false });
+
+      if (state.lightboxKey) {
+        openLightbox(state.lightboxKey);
+      }
 
       requestAnimationFrame(resizeVisibleCharts);
     }
@@ -1961,6 +2444,40 @@
         btn.addEventListener("click", () => openAnalyticsDashboard(btn.dataset.tf));
       });
 
+      document.querySelectorAll(".card-toolbar[data-visual] .tool-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const visualKey = btn.closest(".card-toolbar")?.dataset.visual;
+          const action = btn.dataset.action;
+          if (visualKey && action) handleVisualAction(visualKey, action, false);
+        });
+      });
+
+      $("lb-zoom-in").addEventListener("click", () => state.lightboxKey && handleVisualAction(state.lightboxKey, "zoom-in", true));
+      $("lb-zoom-out").addEventListener("click", () => state.lightboxKey && handleVisualAction(state.lightboxKey, "zoom-out", true));
+      $("lb-reset").addEventListener("click", () => state.lightboxKey && handleVisualAction(state.lightboxKey, "reset", true));
+      $("lightbox-close-btn").addEventListener("click", closeLightbox);
+      $("lightbox-modal").addEventListener("click", (e) => {
+        if (e.target === $("lightbox-modal")) closeLightbox();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && state.lightboxKey) closeLightbox();
+      });
+
+      setupPanViewport(
+        $("structure-svg-box"),
+        () => state.svgPan,
+        (p) => { state.svgPan = p; },
+        () => state.zooms.structure,
+        () => applyVisualZoom("structure", state.zooms.structure, false),
+      );
+      setupPanViewport(
+        $("lightbox-svg-box"),
+        () => state.modalSvgPan,
+        (p) => { state.modalSvgPan = p; },
+        () => state.modalZoom,
+        () => applyVisualZoom("structure", state.modalZoom, true),
+      );
+
       let wasMobile = window.innerWidth < 640;
       window.addEventListener("resize", () => {
         const nowMobile = window.innerWidth < 640;
@@ -1970,6 +2487,9 @@
             renderScreeningCharts(state.lastResult);
             return;
           }
+        }
+        if (state.lightboxKey && VISUAL_META[state.lightboxKey]?.type !== "svg" && $("lightbox-plot")?.data && window.Plotly) {
+          Plotly.Plots.resize($("lightbox-plot"));
         }
         requestAnimationFrame(resizeVisibleCharts);
       });
