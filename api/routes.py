@@ -8,11 +8,16 @@ Provides high-performance RESTful endpoints for:
 - Hardened security: batch size cap, model parameter validation, PDF filename sanitization
 """
 
+import copy
+import csv
+import io
 import re
 import inspect
+from functools import lru_cache
 from typing import List, Optional, Dict, Any
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
+from rdkit import Chem
 
 from core.chemistry import (
     validate_smiles,
@@ -20,11 +25,13 @@ from core.chemistry import (
     get_molecular_properties,
     generate_morgan_fingerprint,
     generate_2d_structure_base64,
+    generate_2d_structure_svg,
     compute_normalized_lipinski_radar_data,
     compute_fingerprint_activation_summary,
     fetch_external_compound_intel,
     SAMPLE_MOLECULES
 )
+from core.database import get_user_analytics, log_screening_result
 from core.models import model_manager
 from core.rag_engine import rag_engine
 from core.pdf_generator import generate_cancer_discovery_pdf
@@ -57,6 +64,49 @@ class PDFExportRequest(BaseModel):
     model: str = "all"
 
 
+class ScreenRequest(BaseModel):
+    smiles: str = Field(..., description="Molecular SMILES string")
+    compound_name: str = Field("", description="Compound label or empty for Custom Candidate")
+    model: str = Field("all", description="Model choice: 'svm', 'rf', 'qsvm', or 'all'")
+
+
+class CSVExportRequest(BaseModel):
+    timeframe: str = Field("all", description="Timeframe filter: week, month, year, or all")
+    current_result: Optional[Dict[str, Any]] = None
+
+
+BALANCED_PRESETS: Dict[str, Dict[str, Any]] = {
+    "Bexarotene": SAMPLE_MOLECULES["Bexarotene"],
+    "Gefitinib": SAMPLE_MOLECULES["Gefitinib"],
+    "Imatinib": SAMPLE_MOLECULES["Imatinib"],
+    "Erlotinib": SAMPLE_MOLECULES["Erlotinib"],
+    "Fluorouracil": SAMPLE_MOLECULES["Fluorouracil"],
+    "CHEMBL42035": SAMPLE_MOLECULES["CHEMBL42035"],
+    "CHEMBL22036": SAMPLE_MOLECULES["CHEMBL22036"],
+    "Aspirin": {
+        "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+        "description": "Cyclooxygenase (COX) NSAID reference control with negative antineoplastic baseline.",
+        "indication": "Non-Oncology NSAID Control",
+        "clinical_phase": 4,
+        "true_activity": "Inactive",
+    },
+    "Caffeine": {
+        "smiles": "Cn1c(=O)c2c(ncn2C)n(C)c1=O",
+        "description": "Methylxanthine CNS stimulant benchmark used as non-cytotoxic baseline control.",
+        "indication": "Non-Oncology Reference Control",
+        "clinical_phase": 4,
+        "true_activity": "Inactive",
+    },
+    "Ibuprofen": {
+        "smiles": "CC(C)Cc1ccc(C(C)C(=O)O)cc1",
+        "description": "Propionic acid NSAID control compound outside primary kinase oncology targets.",
+        "indication": "Non-Oncology Analgesic Control",
+        "clinical_phase": 4,
+        "true_activity": "Inactive",
+    },
+}
+
+
 # ----------------- Helper Functions ----------------- #
 
 def sanitize_filename(name: str, suffix: str = "_report.pdf") -> str:
@@ -74,7 +124,7 @@ def sanitize_filename(name: str, suffix: str = "_report.pdf") -> str:
 
 # ----------------- Endpoints ----------------- #
 
-@router.get("/")
+@router.get("/api/status")
 def get_system_status():
     """Health check & project academic metadata."""
     metrics = model_manager.get_benchmark_metrics()
@@ -252,22 +302,232 @@ def query_table_rag(req: RAGQueryRequest):
 
 @router.get("/api/samples")
 def get_sample_molecules():
-    """Returns library of cancer therapeutic presets and ChEMBL benchmark controls."""
+    """Returns balanced 10-compound preset library (oncology actives + benchmark controls)."""
     return {
         "status": "success",
-        "samples": SAMPLE_MOLECULES
+        "samples": BALANCED_PRESETS
+    }
+
+
+@lru_cache(maxsize=256)
+def _cached_screen_inference(canonical_smiles: str, compound_name: str, model_choice: str) -> Dict[str, Any]:
+    """LRU-cached inference pipeline keyed by (canonical_smiles, compound_name, model_choice)."""
+    mol = Chem.MolFromSmiles(canonical_smiles)
+    props = get_molecular_properties(mol)
+    fp = generate_morgan_fingerprint(mol)
+    fp_summary = compute_fingerprint_activation_summary(mol, fp)
+    radar_data = compute_normalized_lipinski_radar_data(props)
+    structure_svg = generate_2d_structure_svg(mol, width=360, height=240)
+    structure_b64 = generate_2d_structure_base64(mol, width=320, height=260)
+    predictions = model_manager.predict_molecule(mol, model_key=model_choice)
+    ad_status = model_manager.check_applicability_domain(fp, threshold=0.35)
+    ext_intel = fetch_external_compound_intel(canonical_smiles)
+
+    svm_res = predictions.get("svm", {})
+    rf_res = predictions.get("rf", {})
+    qsvm_res = predictions.get("qsvm", {})
+    available_models = [m for m in (svm_res, rf_res, qsvm_res) if m]
+    active_votes = sum(1 for m in available_models if m.get("prediction") == "Active")
+    total_models = len(available_models)
+    consensus = "Active" if (active_votes >= 2 or (total_models == 1 and active_votes == 1)) else "Inactive"
+    consensus_conf_pct = (
+        round((sum(float(m.get("confidence", 0.0)) for m in available_models) / total_models) * 100.0, 1)
+        if total_models > 0
+        else 0.0
+    )
+
+    return {
+        "canonical_smiles": canonical_smiles,
+        "compound_name": compound_name,
+        "properties": props,
+        "predictions": predictions,
+        "in_domain": ad_status["in_domain"],
+        "max_similarity": ad_status["max_similarity"],
+        "external_intel": ext_intel,
+        "radar_data": radar_data,
+        "fingerprint_summary": fp_summary,
+        "structure_svg": structure_svg,
+        "structure_2d_base64": structure_b64,
+        "consensus": consensus,
+        "consensus_confidence": consensus_conf_pct,
+        "active_votes": active_votes,
+        "total_models": total_models,
+        "benchmarks": model_manager.get_benchmark_metrics(),
+    }
+
+
+@router.post("/api/screen")
+def screen_compound(req: ScreenRequest, request: Request):
+    """
+    Validates SMILES, executes LRU-cached SVM/RF/QSVM inference, persists screening log
+    to SQLite for authenticated researchers, and returns full verdicts, Lipinski/Veber metrics,
+    RDKit 2D structure SVG, radar coordinates, and diagnostics.
+    """
+    model_choice = (req.model or "all").lower().strip()
+    if model_choice not in VALID_MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid model choice '{req.model}'. Must be one of: {sorted(list(VALID_MODELS))}."
+        )
+
+    is_verified, verification_msg, mol, details = verify_molecule_and_smiles(
+        req.compound_name,
+        req.smiles
+    )
+    if not is_verified or mol is None:
+        raise HTTPException(status_code=400, detail=verification_msg)
+
+    canonical_smi = details.get("canonical_smiles", req.smiles)
+    resolved_name = details.get("input_name") or req.compound_name.strip() or "Custom Candidate"
+
+    payload = copy.deepcopy(_cached_screen_inference(canonical_smi, resolved_name, model_choice))
+    props = payload["properties"]
+    predictions = payload["predictions"]
+
+    stored_record = rag_engine.add_inference_record(
+        smiles=canonical_smi,
+        compound_name=resolved_name,
+        props=props,
+        predictions=predictions,
+        source="Web Workstation"
+    )
+
+    is_active = (payload["consensus"] == "Active")
+    verdict_banner = "ACTIVE AGAINST CANCER" if is_active else "INACTIVE AGAINST CANCER"
+
+    session_obj = request.scope.get("session") or {}
+    session_user = session_obj.get("user") if isinstance(session_obj, dict) else None
+    if session_user and session_user.get("email"):
+        log_screening_result(
+            user_email=session_user["email"],
+            compound_name=resolved_name,
+            canonical_smiles=canonical_smi,
+            verdict="ACTIVE" if is_active else "INACTIVE",
+            consensus_confidence=payload["consensus_confidence"],
+            svm_conf=predictions.get("svm", {}).get("confidence"),
+            rf_conf=predictions.get("rf", {}).get("confidence"),
+            qsvm_conf=predictions.get("qsvm", {}).get("confidence"),
+            mw=props.get("molecular_weight"),
+            logp=props.get("alogp"),
+            tpsa=props.get("polar_surface_area"),
+            lipinski_compliant=bool(props.get("is_druglike", True)),
+        )
+
+    return {
+        "status": "success",
+        "compound_name": resolved_name,
+        "input_smiles": req.smiles,
+        "canonical_smiles": canonical_smi,
+        "verification": verification_msg,
+        "overall_cancer_activity_result": verdict_banner,
+        "consensus": payload["consensus"],
+        "consensus_confidence": payload["consensus_confidence"],
+        "active_votes": payload["active_votes"],
+        "total_models": payload["total_models"],
+        "properties": props,
+        "predictions": predictions,
+        "in_domain": payload["in_domain"],
+        "max_similarity": payload["max_similarity"],
+        "external_intel": payload["external_intel"],
+        "radar_data": payload["radar_data"],
+        "fingerprint_summary": payload["fingerprint_summary"],
+        "structure_svg": payload["structure_svg"],
+        "structure_2d_base64": payload["structure_2d_base64"],
+        "benchmarks": payload["benchmarks"],
+        "record_id": stored_record["compound_id"],
+        "timestamp": stored_record["timestamp"],
+    }
+
+
+@router.get("/api/history")
+def get_researcher_history(
+    request: Request,
+    timeframe: str = Query("all", description="Timeframe filter: week, month, year, or all"),
+):
+    """Returns the signed-in researcher's SQLite screening history and analytics KPIs."""
+    session_obj = request.scope.get("session") or {}
+    session_user = session_obj.get("user") if isinstance(session_obj, dict) else None
+    if not session_user or not session_user.get("email"):
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required to access personal screening history.",
+        )
+
+    analytics = get_user_analytics(user_email=session_user["email"], timeframe=timeframe)
+    return {
+        "status": "success",
+        **analytics,
     }
 
 
 @router.get("/api/export/csv")
 def export_screening_csv():
-    """Exports screening history as a downloadable CSV."""
+    """Exports session table screening history as a downloadable CSV."""
     df = rag_engine.get_table_df()
     csv_str = df.to_csv(index=False)
     return Response(
         content=csv_str,
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=cancer_screening_results.csv"}
+    )
+
+
+@router.post("/api/export/csv")
+def export_screening_csv_post(request: Request, req: Optional[CSVExportRequest] = None):
+    """Streams SQLite researcher screening history (or current screening result) as CSV download."""
+    session_obj = request.scope.get("session") or {}
+    session_user = session_obj.get("user") if isinstance(session_obj, dict) else None
+    timeframe = req.timeframe if req else "all"
+
+    rows: List[Dict[str, Any]] = []
+    if session_user and session_user.get("email"):
+        analytics = get_user_analytics(user_email=session_user["email"], timeframe=timeframe)
+        rows = analytics.get("records", [])
+
+    if rows:
+        fieldnames = [
+            "id", "compound_name", "canonical_smiles", "verdict", "consensus_confidence",
+            "svm_conf", "rf_conf", "qsvm_conf", "mw", "logp", "tpsa", "lipinski_compliant", "screened_at"
+        ]
+        buf = io.StringIO()
+        writer = csv.DictWriter(buf, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        for r in rows:
+            writer.writerow(r)
+        csv_str = buf.getvalue()
+    elif req and req.current_result:
+        res = req.current_result
+        props = res.get("properties") or {}
+        preds = res.get("predictions") or {}
+        buf = io.StringIO()
+        fieldnames = [
+            "compound_name", "canonical_smiles", "verdict", "consensus_confidence",
+            "svm_conf", "rf_conf", "qsvm_conf", "mw", "logp", "tpsa", "lipinski_compliant"
+        ]
+        writer = csv.DictWriter(buf, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerow({
+            "compound_name": res.get("compound_name", ""),
+            "canonical_smiles": res.get("canonical_smiles", ""),
+            "verdict": str(res.get("consensus", "")).upper(),
+            "consensus_confidence": res.get("consensus_confidence", ""),
+            "svm_conf": (preds.get("svm") or {}).get("confidence", ""),
+            "rf_conf": (preds.get("rf") or {}).get("confidence", ""),
+            "qsvm_conf": (preds.get("qsvm") or {}).get("confidence", ""),
+            "mw": props.get("molecular_weight", ""),
+            "logp": props.get("alogp", ""),
+            "tpsa": props.get("polar_surface_area", ""),
+            "lipinski_compliant": bool(props.get("is_druglike", True)),
+        })
+        csv_str = buf.getvalue()
+    else:
+        df = rag_engine.get_table_df()
+        csv_str = df.to_csv(index=False)
+
+    return Response(
+        content=csv_str,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="cancer_screening_history.csv"'},
     )
 
 

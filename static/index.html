@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quantum Cancer Therapeutics Discovery</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧬</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+  <style>
+    :root {
+      --bg-canvas: #F3F6F5;
+      --bg-card: #FFFFFF;
+      --bg-input: #F8FAFC;
+      --bg-hover: #EEF3F1;
+      --border-color: #CBD5D1;
+      --auth-border: #E2E8F0;
+      --hero-bg: #CCFBF1;
+      --hero-accent: #0D9488;
+      --accent: #0D9488;
+      --accent-hover: #0F766E;
+      --accent-btn-bg: #0D9488;
+      --accent-btn-hover: #0F766E;
+      --accent-soft: #CCFBF1;
+      --text-primary: #0F172A;
+      --text-secondary: #334155;
+      --text-muted: #64748B;
+      --active-bg: #DCFCE7;
+      --active-border: #86EFAC;
+      --active-text: #14532D;
+      --inactive-bg: #FEE2E2;
+      --inactive-border: #FCA5A5;
+      --inactive-text: #7F1D1D;
+      --warn-bg: #FEF3C7;
+      --warn-border: #FCD34D;
+      --warn-text: #78350F;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 10px 30px -10px rgba(15, 23, 42, 0.12);
+    }
+
+    html[data-theme="dark"] {
+      --bg-canvas: #101615;
+      --bg-card: #18201F;
+      --bg-input: #202B29;
+      --bg-hover: #253331;
+      --border-color: #2A3836;
+      --auth-border: #2A2F3A;
+      --hero-bg: #132E2C;
+      --hero-accent: #2DD4BF;
+      --accent: #2DD4BF;
+      --accent-hover: #14B8A6;
+      --accent-btn-bg: #0D9488;
+      --accent-btn-hover: #0F766E;
+      --accent-soft: #132E2C;
+      --text-primary: #F8FAFC;
+      --text-secondary: #E2E8F0;
+      --text-muted: #94A3B8;
+      --active-bg: #064E3B;
+      --active-border: #10B981;
+      --active-text: #ECFDF5;
+      --inactive-bg: #450A0A;
+      --inactive-border: #EF4444;
+      --inactive-text: #FEF2F2;
+      --warn-bg: #451A03;
+      --warn-border: #F59E0B;
+      --warn-text: #FEF3C7;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 14px 36px -10px rgba(0, 0, 0, 0.55);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ---------------- Unauthenticated Centered Portal ---------------- */
+    .auth-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      background-color: var(--bg-canvas);
+    }
+
+    .auth-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .auth-brand-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--hero-bg);
+      border: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .auth-brand-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bg-card);
+      border: 1px solid var(--auth-border);
+      border-radius: 14px;
+      padding: 36px 32px;
+      box-shadow: var(--shadow-md);
+      text-align: center;
+    }
+
+    .auth-card h1 {
+      margin: 0 0 8px 0;
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .auth-card p.auth-subtitle {
+      margin: 0 0 26px 0;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    .google-signin-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+      padding: 12px 18px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .google-signin-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--accent);
+    }
+
+    .google-signin-btn:active {
+      transform: translateY(1px);
+    }
+
+    .auth-footer {
+      margin-top: 20px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* ---------------- Authenticated App Shell ---------------- */
+    .app-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 24px 48px 24px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .hero-banner {
+      flex: 1;
+      min-width: 0;
+      background-color: var(--hero-bg);
+      border: 1px solid var(--border-color);
+      border-left: 6px solid var(--hero-accent);
+      border-radius: 14px;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .hero-title {
+      margin: 0 0 4px 0;
+      font-size: clamp(1.4rem, 2.5vw, 2.1rem);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+    }
+
+    .hero-subtitle {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .circle-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .circle-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--accent);
+    }
+
+    .avatar-btn {
+      font-weight: 700;
+      font-size: 0.95rem;
+      background: var(--accent-btn-bg);
+      color: #FFFFFF;
+      border-color: transparent;
+    }
+
+    .avatar-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+      display: block;
+    }
+
+    .profile-menu-wrap {
+      position: relative;
+    }
+
+    .profile-popover {
+      position: absolute;
+      top: 48px;
+      right: 0;
+      width: 265px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      box-shadow: var(--shadow-md);
+      padding: 14px;
+      z-index: 100;
+    }
+
+    .profile-info {
+      padding-bottom: 12px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .profile-name {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 0 0 2px 0;
+      word-break: break-word;
+    }
+
+    .profile-email {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin: 0;
+      word-break: break-all;
+    }
+
+    .popover-action {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 9px 10px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 500;
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    .popover-action:hover {
+      background: var(--bg-hover);
+    }
+
+    .popover-action.danger {
+      color: #DC2626;
+    }
+
+    html[data-theme="dark"] .popover-action.danger {
+      color: #F87171;
+    }
+
+    /* ---------------- Cards, Inputs & Buttons ---------------- */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .input-panel {
+      margin-bottom: 20px;
+    }
+
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1.6fr 0.8fr auto;
+      gap: 14px;
+      align-items: end;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .field-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .input-control, .select-control {
+      width: 100%;
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .input-control:focus, .select-control:focus {
+      border-color: var(--accent);
+    }
+
+    .input-control[readonly] {
+      opacity: 0.85;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+    }
+
+    .primary-btn {
+      height: 42px;
+      padding: 0 20px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent-btn-bg);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .primary-btn:hover:not(:disabled) {
+      background: var(--accent-btn-hover);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.72;
+      cursor: not-allowed;
+    }
+
+    .secondary-btn {
+      height: 40px;
+      padding: 0 16px;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .secondary-btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--accent);
+    }
+
+    .custom-name-row {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .preset-caption {
+      margin-top: 10px;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+    }
+
+    .error-banner {
+      margin-top: 12px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: var(--inactive-bg);
+      border: 1px solid var(--inactive-border);
+      color: var(--inactive-text);
+      font-size: 0.88rem;
+      font-weight: 500;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 56px 24px;
+      color: var(--text-muted);
+    }
+
+    .empty-state-icon {
+      font-size: 2.4rem;
+      margin-bottom: 10px;
+    }
+
+    .empty-state h3 {
+      margin: 0 0 6px 0;
+      color: var(--text-primary);
+      font-size: 1.1rem;
+    }
+
+    /* ---------------- Tabs ---------------- */
+    .tabs-bar {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      padding: 11px 18px;
+      border: none;
+      border-bottom: 3px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.93rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    /* ---------------- Verdict & Tab 1 ---------------- */
+    .verdict-banner {
+      border-radius: 14px;
+      padding: 18px 22px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .verdict-banner.active {
+      background: var(--active-bg);
+      border: 1px solid var(--active-border);
+      color: var(--active-text);
+    }
+
+    .verdict-banner.inactive {
+      background: var(--inactive-bg);
+      border: 1px solid var(--inactive-border);
+      color: var(--inactive-text);
+    }
+
+    .verdict-main {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .verdict-tag {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      opacity: 0.85;
+    }
+
+    .verdict-headline {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .verdict-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.45);
+      border: 1px solid currentColor;
+    }
+
+    html[data-theme="dark"] .pill-badge {
+      background: rgba(0, 0, 0, 0.25);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .card-title {
+      margin: 0 0 12px 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .svg-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 250px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .svg-box svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    html[data-theme="dark"] .svg-box svg {
+      filter: invert(0.91) hue-rotate(180deg);
+    }
+
+    .smiles-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      word-break: break-all;
+      margin-bottom: 12px;
+    }
+
+    .intel-box {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      line-height: 1.45;
+    }
+
+    .props-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .mini-stat {
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .mini-stat-label {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .mini-stat-val {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* ---------------- Tab 2: 2x3 Diagnostics Cards & Charts ---------------- */
+    .diag-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .diag-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .diag-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .diag-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .diag-sub {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .chart-box {
+      width: 100%;
+      height: 330px;
+    }
+
+    .export-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      padding-top: 6px;
+    }
+
+    /* ---------------- Analytics View ---------------- */
+    .analytics-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .tf-group {
+      display: inline-flex;
+      gap: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      padding: 4px;
+      border-radius: 10px;
+    }
+
+    .tf-btn {
+      padding: 7px 14px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tf-btn.active {
+      background: var(--accent-btn-bg);
+      color: #FFFFFF;
+    }
+
+    .kpi-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    thead th {
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-weight: 600;
+      text-align: left;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border-color);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-primary);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .status-chip {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .status-chip.active {
+      background: var(--active-bg);
+      color: var(--active-text);
+    }
+
+    .status-chip.inactive {
+      background: var(--inactive-bg);
+      color: var(--inactive-text);
+    }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #FFFFFF;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 980px) {
+      .input-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .two-col, .diag-grid, .kpi-grid-4 {
+        grid-template-columns: 1fr;
+      }
+      .props-mini-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .custom-name-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .input-grid {
+        grid-template-columns: 1fr;
+      }
+      .topbar {
+        flex-direction: column-reverse;
+      }
+      .topbar-controls {
+        justify-content: flex-end;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- ================= UNAUTHENTICATED LOGIN VIEW ================= -->
+  <section id="auth-view" class="auth-shell">
+    <div class="auth-brand">
+      <div class="auth-brand-badge" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 15c6.667-6 13.333 0 20-6" />
+          <path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993" />
+          <path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993" />
+          <path d="m17 6-2.5-2.5" />
+          <path d="m14 8-1-1" />
+          <path d="m7 18 2.5 2.5" />
+          <path d="m3.5 14.5.5.5" />
+          <path d="m20 9 .5.5" />
+          <path d="m6.5 12.5 1 1" />
+          <path d="m16.5 10.5 1 1" />
+          <path d="m10 16 1.5 1.5" />
+        </svg>
+      </div>
+      <span class="auth-brand-title">Quantum Therapeutics</span>
+    </div>
+
+    <div class="auth-card">
+      <h1>Sign in to your account</h1>
+      <p class="auth-subtitle">Access the Computational Bioactivity &amp; Drug-Likeness Workstation</p>
+      <a href="/auth/login" class="google-signin-btn">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/>
+          <path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"/>
+          <path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"/>
+          <path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"/>
+        </svg>
+        <span>Sign in with Google</span>
+      </a>
+      <div class="auth-footer">Authorized Google account authentication via OAuth 2.0</div>
+    </div>
+  </section>
+
+  <!-- ================= AUTHENTICATED WORKSTATION VIEW ================= -->
+  <div id="app-view" class="app-container hidden">
+    <header class="topbar">
+      <div class="hero-banner">
+        <h1 class="hero-title">Quantum Cancer Therapeutics Discovery</h1>
+        <p class="hero-subtitle">Computational Bioactivity, Quantum Kernel (QSVM) &amp; Drug-Likeness Workstation</p>
+      </div>
+      <div class="topbar-controls">
+        <button id="theme-toggle-btn" class="circle-btn" type="button" title="Toggle Dark/Light Mode" aria-label="Toggle theme">🌙</button>
+        <div class="profile-menu-wrap">
+          <button id="profile-avatar-btn" class="circle-btn avatar-btn" type="button" title="Researcher Account" aria-label="Account menu"></button>
+          <div id="profile-popover" class="profile-popover hidden">
+            <div class="profile-info">
+              <p id="profile-name" class="profile-name">Researcher</p>
+              <p id="profile-email" class="profile-email"></p>
+            </div>
+            <button id="nav-analytics-btn" class="popover-action" type="button">📊 My Analytics Dashboard</button>
+            <a href="/auth/logout" class="popover-action danger">🚪 Sign Out</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- -------- WORKSTATION VIEW -------- -->
+    <main id="workstation-main">
+      <section class="card input-panel">
+        <div class="input-grid">
+          <div class="field-group">
+            <label class="field-label" for="preset-select">Compound Selection</label>
+            <select id="preset-select" class="select-control">
+              <option value="">Select/enter the compound</option>
+              <option value="custom">Custom SMILES Entry</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="smiles-input">Canonical / Isomeric SMILES</label>
+            <input id="smiles-input" class="input-control" type="text" placeholder="Select a preset or choose Custom SMILES Entry" readonly />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="model-select">Inference Engine</label>
+            <select id="model-select" class="select-control">
+              <option value="all" selected>All Models (Consensus)</option>
+              <option value="qsvm">Quantum SVM (QSVM)</option>
+              <option value="svm">Classical SVM</option>
+              <option value="rf">Random Forest</option>
+            </select>
+          </div>
+          <div>
+            <button id="screen-btn" class="primary-btn" type="button">Screen compound</button>
+          </div>
+        </div>
+
+        <div id="custom-name-row" class="custom-name-row hidden">
+          <div class="field-group">
+            <label class="field-label" for="custom-name-input">Compound Label (Optional)</label>
+            <input id="custom-name-input" class="input-control" type="text" placeholder="e.g., Olaparib or Custom Candidate" />
+          </div>
+          <div class="preset-caption" style="margin-top: 18px;">
+            Enter any chemically valid SMILES string. Named compounds are verified against the ChEMBL/PubChem structure registry.
+          </div>
+        </div>
+
+        <div id="preset-description" class="preset-caption hidden"></div>
+        <div id="screen-error" class="error-banner hidden"></div>
+      </section>
+
+      <section id="empty-state" class="card empty-state">
+        <div class="empty-state-icon">⚗️</div>
+        <h3>Select a compound or enter custom SMILES</h3>
+        <p style="margin: 0;">Choose from curated active therapeutics &amp; benchmark controls above, or enter any SMILES structure and click <strong>Screen compound</strong>.</p>
+      </section>
+
+      <section id="results-section" class="hidden">
+        <div class="tabs-bar">
+          <button class="tab-btn active" data-tab="verdict" type="button">Verdict &amp; Drug-Likeness</button>
+          <button class="tab-btn" data-tab="diagnostics" type="button">Molecular &amp; Kernel Diagnostics</button>
+        </div>
+
+        <!-- TAB 1: VERDICT & DRUG-LIKENESS -->
+        <div id="tab-verdict">
+          <div id="verdict-banner" class="verdict-banner active">
+            <div class="verdict-main">
+              <span id="verdict-tag" class="verdict-tag">CONSENSUS BIOACTIVITY PREDICTION</span>
+              <span id="verdict-headline" class="verdict-headline"></span>
+            </div>
+            <div class="verdict-badges">
+              <span id="badge-votes" class="pill-badge"></span>
+              <span id="badge-confidence" class="pill-badge"></span>
+              <span id="badge-domain" class="pill-badge"></span>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="card">
+              <h2 class="card-title">2D Chemical Structure &amp; Registry</h2>
+              <div id="structure-svg-box" class="svg-box"></div>
+              <div id="canonical-smiles-pill" class="smiles-pill"></div>
+              <div id="external-intel-box" class="intel-box"></div>
+            </div>
+
+            <div class="card">
+              <h2 class="card-title">Oral Drug-Likeness Radar (Lipinski &amp; Veber)</h2>
+              <div id="radar-chart" class="chart-box"></div>
+              <div id="props-mini-grid" class="props-mini-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: MOLECULAR & KERNEL DIAGNOSTICS -->
+        <div id="tab-diagnostics" class="hidden">
+          <div id="diag-grid" class="diag-grid"></div>
+
+          <div class="two-col">
+            <div class="card">
+              <h2 class="card-title">Model Probability &amp; CV Benchmark Comparison</h2>
+              <div id="model-prob-chart" class="chart-box"></div>
+            </div>
+            <div class="card">
+              <h2 class="card-title">Morgan Fingerprint (2048-bit) Feature Activation</h2>
+              <div id="fp-chart" class="chart-box"></div>
+            </div>
+          </div>
+
+          <div class="export-bar">
+            <button id="export-csv-btn" class="secondary-btn" type="button">📄 Export CSV</button>
+            <button id="export-pdf-btn" class="primary-btn" type="button">📑 Export PDF Report</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- -------- RESEARCHER ANALYTICS VIEW -------- -->
+    <main id="analytics-main" class="hidden">
+      <div class="analytics-header">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <button id="back-workstation-btn" class="secondary-btn" type="button">← Back to Screening</button>
+          <h2 style="margin: 0; font-size: 1.3rem;">My Analytics Dashboard</h2>
+        </div>
+        <div class="tf-group">
+          <button class="tf-btn" data-tf="week" type="button">7 Days</button>
+          <button class="tf-btn" data-tf="month" type="button">30 Days</button>
+          <button class="tf-btn" data-tf="year" type="button">1 Year</button>
+          <button class="tf-btn active" data-tf="all" type="button">All Time</button>
+        </div>
+      </div>
+
+      <div id="analytics-kpis" class="kpi-grid-4"></div>
+
+      <div class="two-col">
+        <div class="card">
+          <h2 class="card-title">Screening Timeline (Active vs Inactive)</h2>
+          <div id="history-timeline-chart" class="chart-box"></div>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Bioactivity Verdict Distribution</h2>
+          <div id="history-donut-chart" class="chart-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+          <h2 class="card-title" style="margin: 0;">Screening History Log</h2>
+          <button id="history-export-csv-btn" class="secondary-btn" type="button">📄 Download CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Screened At</th>
+                <th>Compound</th>
+                <th>SMILES</th>
+                <th>Verdict</th>
+                <th>Confidence</th>
+                <th>MW</th>
+                <th>LogP</th>
+                <th>TPSA</th>
+                <th>Lipinski</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const state = {
+      user: null,
+      theme: localStorage.getItem("qct_theme") || "light",
+      presets: {},
+      lastResult: null,
+      activeTab: "verdict",
+      currentView: "workstation",
+      timeframe: "all",
+      analyticsData: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function applyTheme(theme) {
+      state.theme = theme === "dark" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", state.theme);
+      localStorage.setItem("qct_theme", state.theme);
+      const toggleBtn = $("theme-toggle-btn");
+      if (toggleBtn) {
+        toggleBtn.textContent = state.theme === "dark" ? "☀️" : "🌙";
+      }
+      if (state.lastResult && state.currentView === "workstation") {
+        renderResults(state.lastResult);
+      }
+      if (state.analyticsData && state.currentView === "analytics") {
+        renderAnalyticsCharts(state.analyticsData);
+      }
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function plotlyColors() {
+      const dark = state.theme === "dark";
+      return {
+        text: dark ? "#F8FAFC" : "#0F172A",
+        muted: dark ? "#94A3B8" : "#475569",
+        grid: dark ? "#2A3836" : "#DCE4E1",
+        accent: dark ? "#2DD4BF" : "#0D9488",
+        accentFill: dark ? "rgba(45, 212, 191, 0.24)" : "rgba(13, 148, 136, 0.20)",
+        threshold: dark ? "#F87171" : "#DC2626",
+        barActive: dark ? "#2DD4BF" : "#0D9488",
+        barInactive: dark ? "#F87171" : "#EF4444",
+      };
+    }
+
+    async function bootstrapSession() {
+      applyTheme(state.theme);
+      try {
+        const res = await fetch("/api/me", { credentials: "same-origin" });
+        const data = await res.json();
+        if (data && data.authenticated && data.user) {
+          state.user = data.user;
+          showWorkstation();
+          await loadPresets();
+        } else {
+          showAuthView();
+        }
+      } catch (err) {
+        showAuthView();
+      }
+    }
+
+    function showAuthView() {
+      $("auth-view").classList.remove("hidden");
+      $("app-view").classList.add("hidden");
+    }
+
+    function showWorkstation() {
+      $("auth-view").classList.add("hidden");
+      $("app-view").classList.remove("hidden");
+      const user = state.user || {};
+      const name = user.name || "Researcher";
+      const email = user.email || "";
+      $("profile-name").textContent = name;
+      $("profile-email").textContent = email;
+
+      const avatarBtn = $("profile-avatar-btn");
+      if (user.picture) {
+        avatarBtn.innerHTML = `<img src="${escapeHtml(user.picture)}" alt="${escapeHtml(name)}" referrerpolicy="no-referrer" />`;
+      } else {
+        avatarBtn.textContent = name.charAt(0).toUpperCase() || "R";
+      }
+    }
+
+    async function loadPresets() {
+      try {
+        const res = await fetch("/api/samples");
+        const data = await res.json();
+        if (data && data.samples) {
+          state.presets = data.samples;
+          const select = $("preset-select");
+          // Remove any dynamically added preset options before repopulating
+          while (select.options.length > 2) {
+            select.remove(2);
+          }
+          Object.entries(data.samples).forEach(([name, meta]) => {
+            const opt = document.createElement("option");
+            opt.value = name;
+            const labelTag = meta.true_activity === "Active" ? "Active Control" : "Inactive Control";
+            opt.textContent = `${name} (${labelTag})`;
+            select.appendChild(opt);
+          });
+        }
+      } catch (e) {
+        console.error("Failed to load presets", e);
+      }
+    }
+
+    function handlePresetChange() {
+      const val = $("preset-select").value;
+      const smilesInput = $("smiles-input");
+      const customRow = $("custom-name-row");
+      const descEl = $("preset-description");
+      $("screen-error").classList.add("hidden");
+
+      if (!val) {
+        smilesInput.value = "";
+        smilesInput.readOnly = true;
+        smilesInput.placeholder = "Select a preset or choose Custom SMILES Entry";
+        customRow.classList.add("hidden");
+        descEl.classList.add("hidden");
+      } else if (val === "custom") {
+        smilesInput.value = "";
+        smilesInput.readOnly = false;
+        smilesInput.placeholder = "Enter SMILES string (e.g., CC(=O)Oc1ccccc1C(=O)O)";
+        customRow.classList.remove("hidden");
+        descEl.classList.add("hidden");
+        smilesInput.focus();
+      } else {
+        const meta = state.presets[val];
+        smilesInput.value = meta ? meta.smiles : "";
+        smilesInput.readOnly = true;
+        customRow.classList.add("hidden");
+        if (meta && meta.description) {
+          descEl.textContent = `${meta.indication || "Benchmark"} — ${meta.description}`;
+          descEl.classList.remove("hidden");
+        } else {
+          descEl.classList.add("hidden");
+        }
+      }
+    }
+
+    async function runScreening() {
+      const presetVal = $("preset-select").value;
+      const smiles = $("smiles-input").value.trim();
+      const model = $("model-select").value;
+      const errBox = $("screen-error");
+      errBox.classList.add("hidden");
+
+      if (!presetVal || !smiles) {
+        errBox.textContent = "Please select a compound preset or enter a valid SMILES structure first.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      const compoundName = presetVal === "custom"
+        ? ($("custom-name-input").value.trim() || "Custom Candidate")
+        : presetVal;
+
+      const btn = $("screen-btn");
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span><span>Evaluating...</span>`;
+
+      try {
+        const res = await fetch("/api/screen", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            smiles,
+            compound_name: compoundName,
+            model,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "Screening failed due to an invalid input.");
+        }
+        state.lastResult = data;
+        $("empty-state").classList.add("hidden");
+        $("results-section").classList.remove("hidden");
+        renderResults(data);
+      } catch (err) {
+        errBox.textContent = err.message || "Unable to complete screening request.";
+        errBox.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Screen compound";
+      }
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === tabName);
+      });
+      $("tab-verdict").classList.toggle("hidden", tabName !== "verdict");
+      $("tab-diagnostics").classList.toggle("hidden", tabName !== "diagnostics");
+
+      if (window.Plotly) {
+        if (tabName === "verdict" && $("radar-chart").data) {
+          Plotly.Plots.resize($("radar-chart"));
+        } else if (tabName === "diagnostics") {
+          if ($("model-prob-chart").data) Plotly.Plots.resize($("model-prob-chart"));
+          if ($("fp-chart").data) Plotly.Plots.resize($("fp-chart"));
+        }
+      }
+    }
+
+    function renderResults(data) {
+      const isActive = data.consensus === "Active";
+      const banner = $("verdict-banner");
+      banner.className = `verdict-banner ${isActive ? "active" : "inactive"}`;
+      $("verdict-headline").textContent = `${data.compound_name} — ${data.overall_cancer_activity_result}`;
+      $("badge-votes").textContent = `Consensus: ${data.active_votes}/${data.total_models} Models`;
+      $("badge-confidence").textContent = `Confidence: ${Number(data.consensus_confidence || 0).toFixed(1)}%`;
+      const domainLabel = data.in_domain
+        ? `In Domain (Sim ${Number(data.max_similarity || 0).toFixed(2)})`
+        : `Out of Domain (Sim ${Number(data.max_similarity || 0).toFixed(2)})`;
+      $("badge-domain").textContent = domainLabel;
+
+      // 2D Structure SVG & SMILES
+      $("structure-svg-box").innerHTML = data.structure_svg || "<p>Structure unavailable</p>";
+      $("canonical-smiles-pill").textContent = `Canonical SMILES: ${data.canonical_smiles}`;
+
+      const intel = data.external_intel || {};
+      const intelParts = [];
+      if (intel.official_name) intelParts.push(`<strong>Name:</strong> ${escapeHtml(intel.official_name)}`);
+      if (intel.molecular_formula) intelParts.push(`<strong>Formula:</strong> ${escapeHtml(intel.molecular_formula)}`);
+      if (intel.chembl_id) intelParts.push(`<strong>ChEMBL:</strong> ${escapeHtml(intel.chembl_id)}`);
+      if (intel.pubchem_cid) intelParts.push(`<strong>PubChem CID:</strong> ${escapeHtml(intel.pubchem_cid)}`);
+      if (intel.clinical_phase_label) intelParts.push(`<strong>Phase:</strong> ${escapeHtml(intel.clinical_phase_label)}`);
+      if (intel.mechanism_of_action) intelParts.push(`<strong>MoA:</strong> ${escapeHtml(intel.mechanism_of_action)}`);
+      $("external-intel-box").innerHTML = intelParts.length
+        ? intelParts.join(" &bull; ")
+        : `<strong>Status:</strong> ${escapeHtml(intel.source_status || data.verification || "RDKit Canonical Validated")}`;
+
+      // Properties Mini Grid
+      const p = data.properties || {};
+      const miniItems = [
+        ["Mol Weight", `${Number(p.molecular_weight || 0).toFixed(1)} g/mol`],
+        ["AlogP", Number(p.alogp || 0).toFixed(2)],
+        ["TPSA", `${Number(p.polar_surface_area || 0).toFixed(1)} Å²`],
+        ["QED Score", Number(p.qed || 0).toFixed(3)],
+        ["H-Donors", p.hbd ?? 0],
+        ["H-Acceptors", p.hba ?? 0],
+        ["Rot. Bonds", p.rotatable_bonds ?? 0],
+        ["Lipinski Ro5", p.is_druglike ? "Compliant" : `${p.ro5_violations} Violations`],
+      ];
+      $("props-mini-grid").innerHTML = miniItems.map(([lbl, val]) => `
+        <div class="mini-stat">
+          <div class="mini-stat-label">${escapeHtml(lbl)}</div>
+          <div class="mini-stat-val">${escapeHtml(val)}</div>
+        </div>
+      `).join("");
+
+      // Diagnostics 2x3 Grid
+      const preds = data.predictions || {};
+      const svm = preds.svm || {};
+      const rf = preds.rf || {};
+      const qsvm = preds.qsvm || {};
+      const fpSum = data.fingerprint_summary || {};
+      const diagCards = [
+        {
+          label: "Classical SVM",
+          val: svm.prediction ? `${svm.prediction} (${(svm.confidence * 100).toFixed(1)}%)` : "Skipped",
+          sub: svm.prediction ? `P(Active): ${(svm.p_active * 100).toFixed(1)}% &bull; Margin: ${svm.decision_margin} &bull; ${svm.inference_time_ms} ms` : "Not selected",
+        },
+        {
+          label: "Random Forest",
+          val: rf.prediction ? `${rf.prediction} (${(rf.confidence * 100).toFixed(1)}%)` : "Skipped",
+          sub: rf.prediction ? `P(Active): ${(rf.p_active * 100).toFixed(1)}% &bull; Margin: ${rf.decision_margin} &bull; ${rf.inference_time_ms} ms` : "Not selected",
+        },
+        {
+          label: "Quantum SVM (6-Qubit ZZ)",
+          val: qsvm.prediction ? `${qsvm.prediction} (${(qsvm.confidence * 100).toFixed(1)}%)` : "Skipped",
+          sub: qsvm.prediction ? `P(Active): ${(qsvm.p_active * 100).toFixed(1)}% &bull; Fidelity: ${qsvm.quantum_kernel_fidelity ?? "N/A"} &bull; ${qsvm.inference_time_ms} ms` : "Not selected",
+        },
+        {
+          label: "Ensemble Consensus",
+          val: `${data.consensus} (${Number(data.consensus_confidence || 0).toFixed(1)}%)`,
+          sub: `${data.active_votes} of ${data.total_models} classifiers vote Active`,
+        },
+        {
+          label: "Applicability Domain",
+          val: data.in_domain ? "Within Training Domain" : "Outside Training Domain",
+          sub: `Max Tanimoto Similarity: ${Number(data.max_similarity || 0).toFixed(3)} (threshold 0.350)`,
+        },
+        {
+          label: "Morgan Fingerprint (2048-bit)",
+          val: `${fpSum.active_bits ?? fpSum.on_bits ?? 0} Active Bits`,
+          sub: `Density: ${Number(fpSum.bit_density_pct ?? fpSum.density_pct ?? 0).toFixed(2)}% &bull; Radius 2`,
+        },
+      ];
+      $("diag-grid").innerHTML = diagCards.map((c) => `
+        <div class="diag-card">
+          <div class="diag-label">${escapeHtml(c.label)}</div>
+          <div class="diag-value">${escapeHtml(c.val)}</div>
+          <div class="diag-sub">${c.sub}</div>
+        </div>
+      `).join("");
+
+      renderScreeningCharts(data);
+    }
+
+    function renderScreeningCharts(data) {
+      if (!window.Plotly) return;
+      const c = plotlyColors();
+      const baseLayout = {
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        font: { family: "Inter, sans-serif", color: c.text, size: 12 },
+        margin: { t: 26, r: 28, b: 36, l: 42 },
+      };
+
+      // 1. Radar Chart
+      const rData = data.radar_data || {};
+      const rCats = rData.categories || ["MW", "LogP", "HBD", "HBA", "TPSA", "RotBonds"];
+      const rVals = rData.normalized_values || [0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
+      const limitRing = rCats.map(() => 1.0);
+      const maxVal = Math.max(1.25, ...rVals);
+
+      Plotly.newPlot("radar-chart", [
+        {
+          type: "scatterpolar",
+          r: [...limitRing, limitRing[0]],
+          theta: [...rCats, rCats[0]],
+          name: "Lipinski/Veber Limit (1.0)",
+          line: { color: c.threshold, dash: "dash", width: 2 },
+          fill: "none",
+        },
+        {
+          type: "scatterpolar",
+          r: [...rVals, rVals[0]],
+          theta: [...rCats, rCats[0]],
+          fill: "toself",
+          fillcolor: c.accentFill,
+          line: { color: c.accent, width: 2.5 },
+          name: data.compound_name,
+        },
+      ], {
+        ...baseLayout,
+        margin: { t: 24, r: 44, b: 32, l: 44 },
+        polar: {
+          bgcolor: "rgba(0,0,0,0)",
+          radialaxis: { visible: true, range: [0, maxVal], gridcolor: c.grid, tickfont: { color: c.muted, size: 10 } },
+          angularaxis: { gridcolor: c.grid, tickfont: { color: c.text, size: 10 } },
+        },
+        legend: { orientation: "h", y: -0.12, x: 0.5, xanchor: "center", font: { color: c.text } },
+      }, { displayModeBar: false, responsive: true });
+
+      // 2. Model Probability Bar Chart
+      const preds = data.predictions || {};
+      const benchmarks = data.benchmarks || {};
+      const keys = ["svm", "rf", "qsvm"].filter((k) => preds[k]);
+      const labels = keys.map((k) => preds[k].short_name || k.toUpperCase());
+      const pActiveVals = keys.map((k) => Number((preds[k].p_active * 100).toFixed(1)));
+      const cvBenchVals = keys.map((k) => Number((((benchmarks[k] || {}).accuracy || 0) * 100).toFixed(1)));
+
+      Plotly.newPlot("model-prob-chart", [
+        {
+          type: "bar",
+          name: "P(Active) %",
+          x: labels,
+          y: pActiveVals,
+          marker: { color: pActiveVals.map((v) => v >= 50 ? c.barActive : c.barInactive) },
+          text: pActiveVals.map((v) => `${v}%`),
+          textposition: "outside",
+        },
+        {
+          type: "bar",
+          name: "5-Fold CV Acc %",
+          x: labels,
+          y: cvBenchVals,
+          marker: { color: c.muted, opacity: 0.45 },
+          text: cvBenchVals.map((v) => `${v}%`),
+          textposition: "outside",
+        },
+      ], {
+        ...baseLayout,
+        barmode: "group",
+        yaxis: { title: "Percentage (%)", range: [0, 114], gridcolor: c.grid, zerolinecolor: c.grid },
+        xaxis: { gridcolor: c.grid },
+        shapes: [{
+          type: "line", x0: -0.5, x1: Math.max(0.5, labels.length - 0.5), y0: 50, y1: 50,
+          line: { color: c.threshold, dash: "dot", width: 1.5 },
+        }],
+        legend: { orientation: "h", y: -0.18, x: 0.5, xanchor: "center" },
+      }, { displayModeBar: false, responsive: true });
+
+      // 3. Structural Ring & Fingerprint Architecture Chart
+      const fpSum = data.fingerprint_summary || {};
+      const bx = [
+        "Total Rings",
+        "Aromatic Rings",
+        "Heterocycles",
+        "Carbocycles",
+        "Aromatic Atoms",
+        "Heavy Atoms"
+      ];
+      const by = [
+        Number(fpSum.total_rings ?? 0),
+        Number(fpSum.aromatic_rings ?? 0),
+        Number(fpSum.heterocyclic_rings ?? 0),
+        Number(fpSum.carbocyclic_rings ?? 0),
+        Number(fpSum.aromatic_atoms ?? 0),
+        Number(fpSum.heavy_atoms ?? 0)
+      ];
+
+      Plotly.newPlot("fp-chart", [{
+        type: "bar",
+        x: bx,
+        y: by,
+        marker: { color: c.accent },
+        text: by,
+        textposition: "outside",
+      }], {
+        ...baseLayout,
+        yaxis: { title: "Structural Count", gridcolor: c.grid, rangemode: "tozero" },
+        xaxis: { gridcolor: c.grid },
+      }, { displayModeBar: false, responsive: true });
+    }
+
+    async function downloadReport(kind) {
+      if (kind === "pdf" && !state.lastResult) return;
+      const btn = kind === "pdf"
+        ? $("export-pdf-btn")
+        : (state.currentView === "analytics" ? $("history-export-csv-btn") : $("export-csv-btn"));
+      const origText = btn ? btn.textContent : "";
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Preparing...";
+      }
+
+      try {
+        const url = kind === "pdf" ? "/api/export/pdf" : "/api/export/csv";
+        const body = kind === "pdf"
+          ? {
+              smiles: state.lastResult.canonical_smiles,
+              compound_name: state.lastResult.compound_name,
+              model: $("model-select").value || "all",
+            }
+          : {
+              timeframe: state.timeframe,
+              current_result: state.lastResult,
+            };
+
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) throw new Error("Export request failed.");
+
+        const blob = await res.blob();
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = dlUrl;
+        const safeName = ((state.lastResult && state.lastResult.compound_name) || "screening").replace(/[^a-zA-Z0-9_-]/g, "_");
+        a.download = kind === "pdf" ? `${safeName}_report.pdf` : "cancer_screening_history.csv";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(dlUrl);
+      } catch (e) {
+        alert(e.message || "Failed to generate download.");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
+      }
+    }
+
+    async function openAnalyticsDashboard(tf = state.timeframe) {
+      state.currentView = "analytics";
+      state.timeframe = tf;
+      $("profile-popover").classList.add("hidden");
+      $("workstation-main").classList.add("hidden");
+      $("analytics-main").classList.remove("hidden");
+
+      document.querySelectorAll(".tf-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tf === tf);
+      });
+
+      try {
+        const res = await fetch(`/api/history?timeframe=${encodeURIComponent(tf)}`, {
+          credentials: "same-origin",
+        });
+        if (!res.ok) throw new Error("Unable to load analytics.");
+        const data = await res.json();
+        state.analyticsData = data;
+        renderAnalytics(data);
+      } catch (err) {
+        $("analytics-kpis").innerHTML = `<div class="error-banner">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderAnalytics(data) {
+      const kpis = [
+        { label: "Total Screened", val: data.total_screened ?? 0, sub: `Timeframe: ${data.timeframe}` },
+        { label: "Active Hits", val: data.active_hits ?? 0, sub: `${data.inactive_hits ?? 0} Inactive verdicts` },
+        { label: "Lipinski Compliant", val: `${Number(data.lipinski_compliance_pct || 0).toFixed(1)}%`, sub: `${data.lipinski_compliant_count ?? 0} oral-druglike` },
+        { label: "Mean Confidence", val: `${Number(data.mean_confidence || 0).toFixed(1)}%`, sub: "Consensus classifier score" },
+      ];
+      $("analytics-kpis").innerHTML = kpis.map((k) => `
+        <div class="diag-card">
+          <div class="diag-label">${escapeHtml(k.label)}</div>
+          <div class="diag-value">${escapeHtml(k.val)}</div>
+          <div class="diag-sub">${escapeHtml(k.sub)}</div>
+        </div>
+      `).join("");
+
+      const records = data.records || [];
+      const tbody = $("history-table-body");
+      if (!records.length) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color: var(--text-muted); padding: 24px;">No screening logs recorded for this timeframe yet.</td></tr>`;
+      } else {
+        tbody.innerHTML = records.map((r) => {
+          const isAct = String(r.verdict || "").toUpperCase() === "ACTIVE";
+          return `
+            <tr>
+              <td>${escapeHtml(r.screened_at || "")}</td>
+              <td><strong>${escapeHtml(r.compound_name || "")}</strong></td>
+              <td style="font-family: monospace; font-size: 0.78rem; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(r.canonical_smiles || "")}</td>
+              <td><span class="status-chip ${isAct ? "active" : "inactive"}">${escapeHtml(r.verdict || "")}</span></td>
+              <td>${Number(r.consensus_confidence || 0).toFixed(1)}%</td>
+              <td>${r.mw != null ? Number(r.mw).toFixed(1) : "—"}</td>
+              <td>${r.logp != null ? Number(r.logp).toFixed(2) : "—"}</td>
+              <td>${r.tpsa != null ? Number(r.tpsa).toFixed(1) : "—"}</td>
+              <td>${Number(r.lipinski_compliant) === 1 ? "Pass" : "Violations"}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      renderAnalyticsCharts(data);
+    }
+
+    function renderAnalyticsCharts(data) {
+      if (!window.Plotly) return;
+      const c = plotlyColors();
+      const baseLayout = {
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        font: { family: "Inter, sans-serif", color: c.text, size: 12 },
+        margin: { t: 24, r: 24, b: 40, l: 42 },
+      };
+
+      const series = data.time_series || [];
+      Plotly.newPlot("history-timeline-chart", [
+        {
+          type: "bar",
+          name: "Active",
+          x: series.map((s) => s.date),
+          y: series.map((s) => s.active),
+          marker: { color: c.barActive },
+        },
+        {
+          type: "bar",
+          name: "Inactive",
+          x: series.map((s) => s.date),
+          y: series.map((s) => s.inactive),
+          marker: { color: c.barInactive },
+        },
+      ], {
+        ...baseLayout,
+        barmode: "stack",
+        xaxis: { gridcolor: c.grid },
+        yaxis: { title: "Compounds", gridcolor: c.grid, rangemode: "tozero" },
+        legend: { orientation: "h", y: -0.2, x: 0.5, xanchor: "center" },
+      }, { displayModeBar: false, responsive: true });
+
+      Plotly.newPlot("history-donut-chart", [{
+        type: "pie",
+        hole: 0.55,
+        labels: ["Active", "Inactive"],
+        values: [data.active_hits || 0, data.inactive_hits || 0],
+        marker: { colors: [c.barActive, c.barInactive] },
+        textinfo: "label+percent",
+      }], {
+        ...baseLayout,
+        legend: { orientation: "h", y: -0.1, x: 0.5, xanchor: "center" },
+      }, { displayModeBar: false, responsive: true });
+    }
+
+    // Event Wiring
+    document.addEventListener("DOMContentLoaded", () => {
+      bootstrapSession();
+
+      $("theme-toggle-btn").addEventListener("click", () => {
+        applyTheme(state.theme === "dark" ? "light" : "dark");
+      });
+
+      $("profile-avatar-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        $("profile-popover").classList.toggle("hidden");
+      });
+
+      document.addEventListener("click", (e) => {
+        const wrap = document.querySelector(".profile-menu-wrap");
+        if (wrap && !wrap.contains(e.target)) {
+          $("profile-popover").classList.add("hidden");
+        }
+      });
+
+      $("preset-select").addEventListener("change", handlePresetChange);
+      $("screen-btn").addEventListener("click", runScreening);
+      $("smiles-input").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") runScreening();
+      });
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      $("export-pdf-btn").addEventListener("click", () => downloadReport("pdf"));
+      $("export-csv-btn").addEventListener("click", () => downloadReport("csv"));
+      $("history-export-csv-btn").addEventListener("click", () => downloadReport("csv"));
+
+      $("nav-analytics-btn").addEventListener("click", () => openAnalyticsDashboard(state.timeframe));
+      $("back-workstation-btn").addEventListener("click", () => {
+        state.currentView = "workstation";
+        $("analytics-main").classList.add("hidden");
+        $("workstation-main").classList.remove("hidden");
+        if (state.lastResult) renderResults(state.lastResult);
+      });
+
+      document.querySelectorAll(".tf-btn").forEach((btn) => {
+        btn.addEventListener("click", () => openAnalyticsDashboard(btn.dataset.tf));
+      });
+    });
+  </script>
+</body>
+</html>

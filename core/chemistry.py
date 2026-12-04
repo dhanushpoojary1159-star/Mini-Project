@@ -495,6 +495,25 @@ def generate_2d_structure_base64(mol: Chem.Mol, width: int = 380, height: int = 
     return base64.b64encode(img_bytes).decode('utf-8')
 
 
+def generate_2d_structure_svg(mol: Chem.Mol, width: int = 360, height: int = 240, dark_mode: bool = False) -> str:
+    """Renders crisp 2D chemical structure diagram as an inline SVG string."""
+    drawer = rdMolDraw2D.MolDraw2DSVG(width, height)
+    opts = drawer.drawOptions()
+    opts.addStereoAnnotation = True
+    opts.bondLineWidth = 2.0
+    opts.clearBackground = False
+    if dark_mode:
+        opts.setBackgroundColour((0, 0, 0, 0))
+    drawer.DrawMolecule(mol)
+    drawer.FinishDrawing()
+    svg = drawer.GetDrawingText()
+    if svg.startswith("<?xml"):
+        svg_idx = svg.find("<svg")
+        if svg_idx != -1:
+            svg = svg[svg_idx:]
+    return svg
+
+
 def compute_normalized_lipinski_radar_data(properties: Dict[str, Any]) -> Dict[str, Any]:
     """
     Computes normalized coordinates and reference thresholds for oral drug-likeness radar chart

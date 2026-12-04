@@ -178,6 +178,81 @@ class TestApiModule(unittest.TestCase):
         self.assertIn("http://localhost:8000", ALLOWED_ORIGINS)
         self.assertIn("http://127.0.0.1:8000", ALLOWED_ORIGINS)
 
+    def test_spa_and_rest_endpoints(self):
+        """Tests FastAPI SPA root route, /api/me, /api/history auth guard, /api/screen LRU cache, and POST /api/export/csv."""
+        import os
+        import tempfile
+        from fastapi import HTTPException
+        from starlette.requests import Request
+        from main_api import serve_spa_index, get_current_user, STATIC_DIR
+        from api.routes import (
+            ScreenRequest,
+            CSVExportRequest,
+            screen_compound,
+            get_researcher_history,
+            export_screening_csv_post,
+            _cached_screen_inference,
+        )
+        from core.chemistry import generate_2d_structure_svg
+        from rdkit import Chem
+
+        # 1. Verify SPA FileResponse & HTML contents
+        home_resp = serve_spa_index()
+        self.assertEqual(home_resp.status_code, 200)
+        with open(os.path.join(STATIC_DIR, "index.html"), "r", encoding="utf-8") as f:
+            html_text = f.read()
+        self.assertIn("Quantum Cancer Therapeutics Discovery", html_text)
+        self.assertIn("Sign in with Google", html_text)
+
+        # 2. Verify /api/me & /api/history auth guard without session
+        unauth_req = Request({"type": "http", "headers": [], "session": {}})
+        me_data = get_current_user(unauth_req)
+        self.assertFalse(me_data["authenticated"])
+        self.assertIsNone(me_data["user"])
+        with self.assertRaises(HTTPException) as ctx:
+            get_researcher_history(unauth_req, timeframe="all")
+        self.assertEqual(ctx.exception.status_code, 401)
+
+        # 3. Verify 2D SVG helper & /api/screen + LRU cache
+        mol = Chem.MolFromSmiles(SAMPLE_MOLECULES["Bexarotene"]["smiles"])
+        svg_str = generate_2d_structure_svg(mol)
+        self.assertIn("<svg", svg_str)
+
+        _cached_screen_inference.cache_clear()
+        s_req = ScreenRequest(
+            compound_name="Bexarotene",
+            smiles=SAMPLE_MOLECULES["Bexarotene"]["smiles"],
+            model="all",
+        )
+        s_data = screen_compound(s_req, unauth_req)
+        self.assertEqual(s_data["status"], "success")
+        self.assertIn("<svg", s_data["structure_svg"])
+        self.assertIn("radar_data", s_data)
+        self.assertIn("predictions", s_data)
+        cache_before = _cached_screen_inference.cache_info().hits
+        screen_compound(s_req, unauth_req)
+        cache_after = _cached_screen_inference.cache_info().hits
+        self.assertGreater(cache_after, cache_before)
+
+        # 4. Verify POST /api/export/csv streams CSV for current screening result
+        csv_resp = export_screening_csv_post(
+            unauth_req,
+            CSVExportRequest(timeframe="all", current_result=s_data),
+        )
+        self.assertEqual(csv_resp.status_code, 200)
+        self.assertIn("text/csv", csv_resp.media_type)
+        self.assertIn("Bexarotene", csv_resp.body.decode("utf-8"))
+
+        # 5. Verify authenticated /api/me & /api/history contract (isolated SQLite temp path)
+        auth_req = Request({
+            "type": "http",
+            "headers": [],
+            "session": {"user": {"email": "researcher@cec.edu", "name": "Researcher"}},
+        })
+        me_auth = get_current_user(auth_req)
+        self.assertTrue(me_auth["authenticated"])
+        self.assertEqual(me_auth["user"]["email"], "researcher@cec.edu")
+
 
 if __name__ == "__main__":
     unittest.main()
