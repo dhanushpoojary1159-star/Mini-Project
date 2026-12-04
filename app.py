@@ -57,60 +57,84 @@ if "current_result" not in st.session_state:
 def get_theme_palette(theme: str) -> Dict[str, str]:
     if theme == "dark":
         return {
-            "bg": "#0B1120",
-            "surface": "#1E293B",
-            "surface_alt": "#0F172A",
-            "border": "#334155",
-            "text": "#F8FAFC",
-            "muted": "#CBD5E1",
-            "header_bg": "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)",
-            "tab_active_bg": "#1E293B",
-            "tab_active_text": "#38BDF8",
+            "bg": "#131722",
+            "surface": "#1C2230",
+            "surface_alt": "#171D2B",
+            "border": "#2E374A",
+            "text": "#F1F5F9",
+            "muted": "#94A3B8",
+            "header_bg": "linear-gradient(135deg, #1C2230 0%, #242B3D 100%)",
+            "header_border": "#2E374A",
+            "header_title": "#F1F5F9",
+            "header_sub": "#94A3B8",
+            "tab_active_bg": "#1C2230",
+            "tab_active_text": "#7AA6F8",
             "tab_inactive_text": "#94A3B8",
             "plotly_template": "plotly_dark",
             "paper_bg": "rgba(0,0,0,0)",
             "plot_bg": "rgba(0,0,0,0)",
-            "verdict_active_bg": "#064E3B",
-            "verdict_active_text": "#6EE7B7",
-            "verdict_inactive_bg": "#7F1D1D",
-            "verdict_inactive_text": "#FCA5A5",
-            "verdict_desc": "#F8FAFC",
-            "table_head_bg": "#0F172A",
-            "table_head_text": "#F8FAFC",
-            "table_row_border": "#334155",
-            "badge_active_bg": "#065F46",
+            "verdict_active_bg": "#143329",
+            "verdict_active_border": "#225947",
+            "verdict_active_text": "#A7F3D0",
+            "verdict_inactive_bg": "#361B20",
+            "verdict_inactive_border": "#6B2D38",
+            "verdict_inactive_text": "#FECDD3",
+            "verdict_desc": "#E2E8F0",
+            "verified_bg": "#172B42",
+            "verified_border": "#294A70",
+            "verified_text": "#BAE6FD",
+            "warn_bg": "#2E2614",
+            "warn_border": "#665122",
+            "warn_text": "#FDE68A",
+            "table_head_bg": "#171D2B",
+            "table_head_text": "#F1F5F9",
+            "table_row_border": "#2E374A",
+            "badge_active_bg": "#143329",
             "badge_active_text": "#A7F3D0",
-            "badge_inactive_bg": "#991B1B",
-            "badge_inactive_text": "#FECACA",
-            "option_hover": "#334155",
+            "badge_inactive_bg": "#361B20",
+            "badge_inactive_text": "#FECDD3",
+            "option_hover": "#262F42",
         }
     return {
-        "bg": "#F8FAFC",
+        "bg": "#F6F8FB",
         "surface": "#FFFFFF",
-        "surface_alt": "#F1F5F9",
-        "border": "#E2E8F0",
-        "text": "#0F172A",
-        "muted": "#64748B",
-        "header_bg": "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)",
+        "surface_alt": "#F8FAFC",
+        "border": "#DCE4F0",
+        "text": "#1E293B",
+        "muted": "#475569",
+        "header_bg": "linear-gradient(135deg, #E8F0FE 0%, #F3E8FF 100%)",
+        "header_border": "#D6E2F5",
+        "header_title": "#1E293B",
+        "header_sub": "#475569",
         "tab_active_bg": "#FFFFFF",
-        "tab_active_text": "#0284C7",
+        "tab_active_text": "#5B8DEF",
         "tab_inactive_text": "#64748B",
         "plotly_template": "plotly_white",
-        "paper_bg": "#FFFFFF",
-        "plot_bg": "#F8FAFC",
-        "verdict_active_bg": "#ECFDF5",
-        "verdict_active_text": "#047857",
-        "verdict_inactive_bg": "#FEF2F2",
-        "verdict_inactive_text": "#B91C1C",
-        "verdict_desc": "#334155",
-        "table_head_bg": "#F1F5F9",
-        "table_head_text": "#334155",
-        "table_row_border": "#F1F5F9",
-        "badge_active_bg": "#ECFDF5",
-        "badge_active_text": "#047857",
-        "badge_inactive_bg": "#FEF2F2",
-        "badge_inactive_text": "#B91C1C",
-        "option_hover": "#F1F5F9",
+        "paper_bg": "rgba(0,0,0,0)",
+        "plot_bg": "rgba(0,0,0,0)",
+        "verdict_active_bg": "#E6F7F0",
+        "verdict_active_border": "#A3E4C6",
+        "verdict_active_text": "#0F5132",
+        "verdict_inactive_bg": "#FDECEC",
+        "verdict_inactive_border": "#F5B7B7",
+        "verdict_inactive_text": "#842029",
+        "verdict_desc": "#1E293B",
+        "verified_bg": "#E8F4FD",
+        "verified_border": "#B6DCFA",
+        "verified_text": "#0C4A6E",
+        "warn_bg": "#FFF8E6",
+        "warn_border": "#F5DFA3",
+        "warn_text": "#664D03",
+        "table_head_bg": "#F8FAFC",
+        "table_head_text": "#1E293B",
+        "table_row_border": "#E8EEF7",
+        "badge_active_bg": "#E6F7F0",
+        "badge_active_border": "#A3E4C6",
+        "badge_active_text": "#0F5132",
+        "badge_inactive_bg": "#FDECEC",
+        "badge_inactive_border": "#F5B7B7",
+        "badge_inactive_text": "#842029",
+        "option_hover": "#EEF3FB",
     }
 
 
@@ -119,7 +143,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
     st.markdown(
         f"""
         <style>
-            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
             html, body, [class*="css"], .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"], .main {{
                 font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
@@ -129,7 +153,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
 
             code, pre {{
                 font-family: 'JetBrains Mono', monospace !important;
-                color: {'#7DD3FC' if theme == 'dark' else '#0369A1'} !important;
+                color: {'#93C5FD' if theme == 'dark' else '#467AE0'} !important;
             }}
 
             /* High-contrast typography across Streamlit text & widget labels */
@@ -153,27 +177,26 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 color: {pal['muted']} !important;
             }}
 
-            /* Main Hero Banner */
+            /* Pastel Hero Header Banner */
             .app-header {{
                 background: {pal['header_bg']};
-                border-radius: 10px;
-                padding: 14px 20px;
-                color: #FFFFFF;
-                margin-bottom: 14px;
-                border-left: 5px solid #0284C7;
-                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10);
+                border: 1px solid {pal['header_border']};
+                border-radius: 12px;
+                padding: 18px 24px;
+                margin-bottom: 16px;
+                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
             }}
             .app-title {{
-                font-size: 19px;
+                font-size: 20px;
                 font-weight: 700;
-                letter-spacing: -0.01em;
+                letter-spacing: -0.015em;
                 margin: 0;
-                color: #FFFFFF !important;
+                color: {pal['header_title']} !important;
             }}
             .app-subtitle {{
-                font-size: 12.5px;
-                color: #94A3B8 !important;
-                margin: 3px 0 0 0;
+                font-size: 13px;
+                color: {pal['header_sub']} !important;
+                margin: 4px 0 0 0;
                 font-weight: 400;
             }}
 
@@ -202,16 +225,16 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 justify-content: center !important;
                 font-weight: 700 !important;
                 font-size: 16px !important;
-                background: linear-gradient(135deg, #0284C7, #2563EB) !important;
+                background: linear-gradient(135deg, #5B8DEF, #7C9CF5) !important;
                 color: #FFFFFF !important;
-                border: 2px solid #38BDF8 !important;
-                box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35) !important;
+                border: 2px solid #5B8DEF !important;
+                box-shadow: 0 2px 10px rgba(91, 141, 239, 0.28) !important;
             }}
             div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > button:hover,
             div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > div > button:hover,
             .st-key-user_avatar_popover > button:hover,
             .st-key-user_avatar_popover > div > button:hover {{
-                border-color: #BAE6FD !important;
+                border-color: #467AE0 !important;
                 transform: scale(1.04);
             }}
             div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > button svg,
@@ -230,10 +253,16 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             .stTextInput > div > div > input,
             .stSelectbox > div > div {{
                 background-color: {pal['surface']} !important;
-                border-radius: 6px !important;
-                border-color: {pal['border']} !important;
+                border-radius: 12px !important;
+                border: 1px solid {pal['border']} !important;
                 color: {pal['text']} !important;
                 font-size: 13px !important;
+                box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03) !important;
+            }}
+            [data-baseweb="input"] input,
+            [data-baseweb="select"] input {{
+                border: none !important;
+                box-shadow: none !important;
             }}
             [data-baseweb="select"] svg {{
                 fill: {pal['muted']} !important;
@@ -244,19 +273,21 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 background-color: {pal['surface']} !important;
                 border: 1px solid {pal['border']} !important;
                 color: {pal['text']} !important;
-                border-radius: 10px !important;
+                border-radius: 12px !important;
+                box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08) !important;
             }}
             [data-testid="stPopoverBody"] button {{
                 width: 100% !important;
                 height: auto !important;
-                border-radius: 6px !important;
-                padding: 7px 14px !important;
+                border-radius: 10px !important;
+                padding: 8px 14px !important;
             }}
             [role="listbox"],
             [role="listbox"] ul {{
                 background-color: {pal['surface']} !important;
                 border: 1px solid {pal['border']} !important;
                 color: {pal['text']} !important;
+                border-radius: 10px !important;
             }}
             [role="option"] {{
                 background-color: {pal['surface']} !important;
@@ -272,7 +303,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 display: flex;
                 align-items: center;
                 gap: 10px;
-                padding-bottom: 4px;
+                padding-bottom: 6px;
             }}
             .popover-user-name {{
                 font-size: 13.5px;
@@ -291,14 +322,14 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 height: 34px;
                 border-radius: 50%;
                 object-fit: cover;
-                border: 1.5px solid #0284C7;
+                border: 2px solid #5B8DEF;
                 flex-shrink: 0;
             }}
             .profile-avatar-fallback {{
                 width: 34px;
                 height: 34px;
                 border-radius: 50%;
-                background: linear-gradient(135deg, #0284C7, #2563EB);
+                background: linear-gradient(135deg, #5B8DEF, #7C9CF5);
                 color: #FFFFFF;
                 display: inline-flex;
                 align-items: center;
@@ -308,29 +339,32 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 flex-shrink: 0;
             }}
 
+            /* Pastel Clinical Status Banners */
             .verdict-active {{
                 background-color: {pal['verdict_active_bg']};
-                border: 2px solid #10B981;
-                border-radius: 8px;
-                padding: 12px 16px;
+                border: 1px solid {pal['verdict_active_border']};
+                border-radius: 12px;
+                padding: 14px 18px;
                 margin-bottom: 12px;
+                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
             }}
             .verdict-inactive {{
                 background-color: {pal['verdict_inactive_bg']};
-                border: 2px solid #EF4444;
-                border-radius: 8px;
-                padding: 12px 16px;
+                border: 1px solid {pal['verdict_inactive_border']};
+                border-radius: 12px;
+                padding: 14px 18px;
                 margin-bottom: 12px;
+                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
             }}
             .verdict-title-active {{
                 font-size: 16px;
-                font-weight: 800;
+                font-weight: 700;
                 color: {pal['verdict_active_text']};
                 margin: 0 0 2px 0;
             }}
             .verdict-title-inactive {{
                 font-size: 16px;
-                font-weight: 800;
+                font-weight: 700;
                 color: {pal['verdict_inactive_text']};
                 margin: 0 0 2px 0;
             }}
@@ -338,7 +372,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 font-size: 12.5px;
                 color: {pal['verdict_desc']};
                 margin: 0;
-                line-height: 1.4;
+                line-height: 1.45;
             }}
             .verdict-single-line {{
                 display: flex;
@@ -348,13 +382,46 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             }}
             .verdict-rate {{
                 font-size: 20px;
-                font-weight: 800;
+                font-weight: 700;
             }}
             @media (max-width: 900px) {{
                 .verdict-single-line {{
                     flex-wrap: wrap;
                     white-space: normal;
                 }}
+            }}
+
+            /* Streamlit Native Alerts Styled with Pastel Clinical Palette */
+            div[data-testid="stAlert"]:has([data-testid="stNotificationContentSuccess"]),
+            div[data-testid="stAlert"]:has([data-testid="stNotificationContentInfo"]) {{
+                background-color: {pal['verified_bg']} !important;
+                border: 1px solid {pal['verified_border']} !important;
+                border-radius: 12px !important;
+                color: {pal['verified_text']} !important;
+                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+            }}
+            div[data-testid="stAlert"]:has([data-testid="stNotificationContentSuccess"]) p,
+            div[data-testid="stAlert"]:has([data-testid="stNotificationContentInfo"]) p {{
+                color: {pal['verified_text']} !important;
+            }}
+            div[data-testid="stAlert"]:has([data-testid="stNotificationContentWarning"]) {{
+                background-color: {pal['warn_bg']} !important;
+                border: 1px solid {pal['warn_border']} !important;
+                border-radius: 12px !important;
+                color: {pal['warn_text']} !important;
+                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+            }}
+            div[data-testid="stAlert"]:has([data-testid="stNotificationContentWarning"]) p {{
+                color: {pal['warn_text']} !important;
+            }}
+            div[data-testid="stAlert"]:has([data-testid="stNotificationContentError"]) {{
+                background-color: {pal['verdict_inactive_bg']} !important;
+                border: 1px solid {pal['verdict_inactive_border']} !important;
+                border-radius: 12px !important;
+                color: {pal['verdict_inactive_text']} !important;
+            }}
+            div[data-testid="stAlert"]:has([data-testid="stNotificationContentError"]) p {{
+                color: {pal['verdict_inactive_text']} !important;
             }}
 
             .auth-brand-row {{
@@ -369,16 +436,16 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 width: 38px;
                 height: 38px;
                 border-radius: 10px;
-                background: linear-gradient(135deg, #0284C7 0%, #0EA5E9 100%);
+                background: linear-gradient(135deg, #5B8DEF 0%, #7C9CF5 100%);
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                box-shadow: 0 4px 12px rgba(2, 132, 199, 0.30);
+                box-shadow: 0 4px 12px rgba(91, 141, 239, 0.28);
                 flex-shrink: 0;
             }}
             .auth-brand-title {{
                 font-size: 21px;
-                font-weight: 800;
+                font-weight: 700;
                 letter-spacing: -0.02em;
                 color: {pal['text']};
                 margin: 0;
@@ -387,10 +454,10 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 max-width: 420px !important;
                 margin: 0 auto !important;
                 background: {pal['surface']} !important;
-                border: 1px solid {'#2A2F3A' if theme == 'dark' else '#E2E8F0'} !important;
+                border: 1px solid {pal['border']} !important;
                 border-radius: 14px !important;
                 padding: 32px 28px 26px 28px !important;
-                box-shadow: 0 10px 30px rgba(2, 6, 23, 0.10) !important;
+                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
             }}
             .auth-card-heading {{
                 font-size: 20px;
@@ -409,21 +476,21 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             }}
             .st-key-btn_google_login button {{
                 height: 44px !important;
-                border-radius: 8px !important;
-                background-color: {'#1E293B' if theme == 'dark' else '#FFFFFF'} !important;
-                border: 1px solid {'#334155' if theme == 'dark' else '#CBD5E1'} !important;
-                color: {'#F8FAFC' if theme == 'dark' else '#0F172A'} !important;
+                border-radius: 10px !important;
+                background-color: {pal['surface']} !important;
+                border: 1px solid {pal['border']} !important;
+                color: {pal['text']} !important;
                 font-size: 14px !important;
                 font-weight: 600 !important;
                 display: inline-flex !important;
                 align-items: center !important;
                 justify-content: center !important;
-                box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04) !important;
                 transition: background-color 0.15s ease, border-color 0.15s ease !important;
             }}
             .st-key-btn_google_login button:hover {{
-                background-color: {'#283548' if theme == 'dark' else '#F8FAFC'} !important;
-                border-color: {'#475569' if theme == 'dark' else '#94A3B8'} !important;
+                background-color: {pal['option_hover']} !important;
+                border-color: #5B8DEF !important;
             }}
             .st-key-btn_google_login button::before {{
                 content: "";
@@ -447,9 +514,10 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             .kpi-card {{
                 background: {pal['surface']};
                 border: 1px solid {pal['border']};
-                border-left: 4px solid #0284C7;
-                border-radius: 8px;
+                border-left: 4px solid #5B8DEF;
+                border-radius: 12px;
                 padding: 14px 16px;
+                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
             }}
             .kpi-label {{
                 font-size: 12px;
@@ -460,7 +528,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             }}
             .kpi-value {{
                 font-size: 24px;
-                font-weight: 800;
+                font-weight: 700;
                 color: {pal['text']};
                 margin-top: 4px;
             }}
@@ -476,7 +544,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 font-weight: 600 !important;
                 padding: 8px 16px !important;
                 color: {pal['tab_inactive_text']} !important;
-                border-radius: 6px 6px 0 0 !important;
+                border-radius: 10px 10px 0 0 !important;
                 background-color: transparent !important;
             }}
             [data-testid="stTab"] p {{
@@ -492,24 +560,34 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             .stButton > button,
             .stDownloadButton > button {{
                 font-weight: 600 !important;
-                border-radius: 6px !important;
-                padding: 6px 14px !important;
+                border-radius: 10px !important;
+                padding: 8px 16px !important;
+                transition: background-color 0.15s ease, border-color 0.15s ease !important;
             }}
-            .stButton > button:not([kind="primary"]),
-            .stDownloadButton > button {{
+            .stButton > button:not([kind="primary"]) {{
                 background-color: {pal['surface']} !important;
                 border: 1px solid {pal['border']} !important;
                 color: {pal['text']} !important;
             }}
-            .stButton > button:not([kind="primary"]):hover,
-            .stDownloadButton > button:hover {{
+            .stButton > button:not([kind="primary"]):hover {{
                 background-color: {pal['option_hover']} !important;
-                border-color: #38BDF8 !important;
+                border-color: #5B8DEF !important;
             }}
-            .stButton > button[kind="primary"] {{
-                background-color: #0284C7 !important;
-                border: 1px solid #0284C7 !important;
+            .stButton > button[kind="primary"],
+            .stDownloadButton > button {{
+                background-color: #5B8DEF !important;
+                border: 1px solid #5B8DEF !important;
                 color: #FFFFFF !important;
+            }}
+            .stButton > button[kind="primary"]:hover,
+            .stDownloadButton > button:hover {{
+                background-color: #467AE0 !important;
+                border-color: #467AE0 !important;
+                color: #FFFFFF !important;
+            }}
+            .stButton > button:disabled,
+            .stDownloadButton > button:disabled {{
+                opacity: 0.55 !important;
             }}
 
             [data-testid="stSidebar"], [data-testid="collapsedControl"] {{
@@ -519,8 +597,9 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             [data-testid="stMetric"] {{
                 background-color: {pal['surface']} !important;
                 border: 1px solid {pal['border']} !important;
-                border-radius: 8px;
-                padding: 10px 12px;
+                border-radius: 12px;
+                padding: 12px 14px;
+                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
             }}
             [data-testid="stMetricLabel"],
             [data-testid="stMetricLabel"] p,
@@ -531,12 +610,13 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             [data-testid="stExpander"] {{
                 background-color: {pal['surface']} !important;
                 border: 1px solid {pal['border']} !important;
-                border-radius: 8px !important;
+                border-radius: 12px !important;
+                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
             }}
             [data-testid="stDataFrame"] {{
                 background-color: {pal['surface']} !important;
                 border: 1px solid {pal['border']} !important;
-                border-radius: 8px !important;
+                border-radius: 12px !important;
             }}
         </style>
         """,
@@ -794,15 +874,15 @@ def render_analytics_dashboard(user: Dict[str, Any], pal: Dict[str, str]) -> Non
         unsafe_allow_html=True,
     )
     k2.markdown(
-        f'<div class="kpi-card" style="border-left-color:#10B981;"><div class="kpi-label">Active Hits</div><div class="kpi-value">{analytics["active_hits"]}</div></div>',
+        f'<div class="kpi-card" style="border-left-color:#34D399;"><div class="kpi-label">Active Hits</div><div class="kpi-value">{analytics["active_hits"]}</div></div>',
         unsafe_allow_html=True,
     )
     k3.markdown(
-        f'<div class="kpi-card" style="border-left-color:#EF4444;"><div class="kpi-label">Inactive Hits</div><div class="kpi-value">{analytics["inactive_hits"]}</div></div>',
+        f'<div class="kpi-card" style="border-left-color:#F87171;"><div class="kpi-label">Inactive Hits</div><div class="kpi-value">{analytics["inactive_hits"]}</div></div>',
         unsafe_allow_html=True,
     )
     k4.markdown(
-        f'<div class="kpi-card" style="border-left-color:#8B5CF6;"><div class="kpi-label">Lipinski Compliance %</div><div class="kpi-value">{analytics["lipinski_compliance_pct"]:.1f}%</div></div>',
+        f'<div class="kpi-card" style="border-left-color:#A78BFA;"><div class="kpi-label">Lipinski Compliance %</div><div class="kpi-value">{analytics["lipinski_compliance_pct"]:.1f}%</div></div>',
         unsafe_allow_html=True,
     )
 
@@ -821,7 +901,7 @@ def render_analytics_dashboard(user: Dict[str, Any], pal: Dict[str, str]) -> Non
                 x=ts_df["date"],
                 y=ts_df["active"],
                 name="Active",
-                marker_color="#10B981",
+                marker_color="#34D399",
             )
         )
         fig_ts.add_trace(
@@ -829,7 +909,7 @@ def render_analytics_dashboard(user: Dict[str, Any], pal: Dict[str, str]) -> Non
                 x=ts_df["date"],
                 y=ts_df["inactive"],
                 name="Inactive",
-                marker_color="#EF4444",
+                marker_color="#F87171",
             )
         )
         fig_ts.update_layout(
@@ -854,7 +934,7 @@ def render_analytics_dashboard(user: Dict[str, Any], pal: Dict[str, str]) -> Non
                     labels=["Active Hits", "Inactive Hits"],
                     values=[analytics["active_hits"], analytics["inactive_hits"]],
                     hole=0.52,
-                    marker=dict(colors=["#10B981", "#EF4444"]),
+                    marker=dict(colors=["#34D399", "#F87171"]),
                     textinfo="label+value+percent",
                 )
             ]
@@ -1206,7 +1286,7 @@ with tab1:
             ext_moa = html.escape(str(ext.get("mechanism_of_action") or "Not recorded in ChEMBL"))
             st.markdown(
                 f"""
-                <div style="background:{pal['surface']};border:1px solid {pal['border']};border-left:4px solid #0284C7;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12.5px;color:{pal['text']};">
+                <div style="background:{pal['surface']};border:1px solid {pal['border']};border-left:4px solid #5B8DEF;border-radius:12px;padding:12px 16px;margin-bottom:12px;font-size:12.5px;color:{pal['text']};box-shadow:0 2px 10px rgba(15,23,42,0.04);">
                     <b>External Repository Reference (ChEMBL / PubChem):</b>
                     &nbsp;<b>Official Name:</b> {ext_name} &bull;
                     <b>ChEMBL ID:</b> <code>{ext_chembl}</code> &bull;
@@ -1221,7 +1301,7 @@ with tab1:
         else:
             st.markdown(
                 f"""
-                <div style="background:{pal['surface']};border:1px solid {pal['border']};border-left:4px solid #64748B;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:12.5px;color:{pal['muted']};">
+                <div style="background:{pal['surface']};border:1px solid {pal['border']};border-left:4px solid #94A3B8;border-radius:12px;padding:12px 16px;margin-bottom:12px;font-size:12.5px;color:{pal['muted']};box-shadow:0 2px 10px rgba(15,23,42,0.04);">
                     <b style="color:{pal['text']};">External Repository Reference (ChEMBL / PubChem):</b>
                     Novel / Unindexed Structure — Pure Computational Screening
                 </div>
@@ -1254,7 +1334,7 @@ with tab1:
                     )
 
             table_html = (
-                f"<table style='width:100%;border-collapse:collapse;background:{pal['surface']};border:1px solid {pal['border']};border-radius:6px;font-size:12px;'>"
+                f"<table style='width:100%;border-collapse:collapse;background:{pal['surface']};border:1px solid {pal['border']};border-radius:12px;overflow:hidden;font-size:12px;box-shadow:0 2px 10px rgba(15,23,42,0.04);'>"
                 f"<thead><tr style='background:{pal['table_head_bg']};color:{pal['table_head_text']};border-bottom:1px solid {pal['border']};'>"
                 "<th style='text-align:left;padding:7px 8px;'>Model</th>"
                 "<th style='text-align:left;padding:7px 6px;'>Class</th>"
@@ -1287,7 +1367,7 @@ with tab1:
                         x=models_display,
                         y=active_confs,
                         name="Active Prob.",
-                        marker_color="#10B981",
+                        marker_color="#34D399",
                         text=[f"{v:.0f}%" for v in active_confs],
                         textposition="outside",
                     )
@@ -1297,7 +1377,7 @@ with tab1:
                         x=models_display,
                         y=inactive_confs,
                         name="Inactive Prob.",
-                        marker_color="#EF4444",
+                        marker_color="#F87171",
                         text=[f"{v:.0f}%" for v in inactive_confs],
                         textposition="outside",
                     )
@@ -1305,7 +1385,7 @@ with tab1:
                 fig_conf.add_hline(
                     y=50.0,
                     line_dash="dash",
-                    line_color="#64748B",
+                    line_color="#94A3B8",
                     annotation_text="50% Threshold",
                     annotation_position="top right",
                 )
@@ -1336,8 +1416,8 @@ with tab1:
                         theta=r_categories,
                         fill="toself",
                         name="Oral Limit (1.0)",
-                        line=dict(color="#94A3B8", dash="dash"),
-                        fillcolor="rgba(148, 163, 184, 0.12)",
+                        line=dict(color="#34D399", dash="dash"),
+                        fillcolor="rgba(52, 211, 153, 0.14)",
                     )
                 )
                 fig_radar.add_trace(
@@ -1346,8 +1426,8 @@ with tab1:
                         theta=r_categories,
                         fill="toself",
                         name=f"{cur['name'][:12]} Profile",
-                        line=dict(color="#0284C7", width=2.2),
-                        fillcolor="rgba(2, 132, 199, 0.35)",
+                        line=dict(color="#5B8DEF", width=2.2),
+                        fillcolor="rgba(91, 141, 239, 0.28)",
                         hoverinfo="theta+r",
                     )
                 )
@@ -1401,7 +1481,7 @@ with tab2:
                         labels=["Active Bits (1s)", "Inactive Bits (0s)"],
                         values=[fps["active_bits"], fps["inactive_bits"]],
                         hole=0.55,
-                        marker=dict(colors=["#0284C7", "#64748B" if st.session_state["theme"] == "dark" else "#E2E8F0"]),
+                        marker=dict(colors=["#5B8DEF", "#2E374A" if st.session_state["theme"] == "dark" else "#E2E8F0"]),
                         textinfo="label+value",
                         hoverinfo="label+value+percent",
                     )
@@ -1451,7 +1531,7 @@ with tab2:
                 x=ring_categories,
                 y=ring_counts,
                 color=ring_categories,
-                color_discrete_sequence=["#0284C7", "#10B981", "#38BDF8", "#F59E0B", "#8B5CF6", "#EC4899"],
+                color_discrete_sequence=["#5B8DEF", "#34D399", "#60A5FA", "#FBBF24", "#A78BFA", "#F472B6"],
                 text=ring_counts,
                 labels={"x": "Ring Architecture", "y": "Count"},
                 title=f"Ring Architecture ({fps['aromatic_proportion'] * 100:.1f}% Aromatic Heavy Atoms)",
