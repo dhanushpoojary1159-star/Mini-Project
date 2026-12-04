@@ -188,17 +188,17 @@
 
     /* ---------------- Authenticated App Shell ---------------- */
     .app-container {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 0 auto;
-      padding: 20px 24px 48px 24px;
+      padding: 10px 20px 14px 20px;
     }
 
     .topbar {
       display: flex;
       align-items: stretch;
       justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 22px;
+      gap: 14px;
+      margin-bottom: 10px;
     }
 
     .hero-banner {
@@ -207,27 +207,27 @@
       background-color: var(--hero-bg);
       border: 1px solid var(--border-color);
       border-left: 6px solid var(--hero-accent);
-      border-radius: 14px;
-      padding: 18px 22px;
+      border-radius: 12px;
+      padding: 12px 20px;
       display: flex;
       flex-direction: column;
       justify-content: center;
     }
 
     .hero-title {
-      margin: 0 0 4px 0;
-      font-size: clamp(1.4rem, 2.5vw, 2.1rem);
+      margin: 0 0 2px 0;
+      font-size: clamp(1.25rem, 2.2vw, 1.75rem);
       font-weight: 700;
-      line-height: 1.2;
+      line-height: 1.18;
       letter-spacing: -0.025em;
       color: var(--text-primary);
     }
 
     .hero-subtitle {
       margin: 0;
-      font-size: 0.9rem;
+      font-size: 0.82rem;
       color: var(--text-secondary);
-      line-height: 1.4;
+      line-height: 1.3;
     }
 
     .topbar-controls {
@@ -349,45 +349,49 @@
     .card {
       background: var(--bg-card);
       border: 1px solid var(--border-color);
-      border-radius: 14px;
-      padding: 20px 22px;
+      border-radius: 12px;
+      padding: 12px 16px;
       box-shadow: var(--shadow-sm);
     }
 
     .input-panel {
-      margin-bottom: 20px;
+      margin-bottom: 10px;
+    }
+
+    .preset-top-row {
+      margin-bottom: 8px;
     }
 
     .input-grid {
       display: grid;
-      grid-template-columns: 1.1fr 1.6fr 0.8fr auto;
-      gap: 14px;
+      grid-template-columns: 1fr 1.65fr 0.95fr auto;
+      gap: 12px;
       align-items: end;
     }
 
     .field-group {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
       min-width: 0;
     }
 
     .field-label {
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       font-weight: 600;
       color: var(--text-secondary);
     }
 
     .input-control, .select-control {
       width: 100%;
-      height: 42px;
-      padding: 0 12px;
-      border-radius: 10px;
+      height: 36px;
+      padding: 0 11px;
+      border-radius: 9px;
       border: 1px solid var(--border-color);
       background: var(--bg-input);
       color: var(--text-primary);
       font-family: inherit;
-      font-size: 0.9rem;
+      font-size: 0.86rem;
       outline: none;
       transition: border-color 0.15s ease;
     }
@@ -396,21 +400,20 @@
       border-color: var(--accent);
     }
 
-    .input-control[readonly] {
-      opacity: 0.85;
+    .mono-input {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
     }
 
     .primary-btn {
-      height: 42px;
-      padding: 0 20px;
+      height: 36px;
+      padding: 0 18px;
       border: none;
-      border-radius: 10px;
+      border-radius: 9px;
       background: var(--accent-btn-bg);
       color: #FFFFFF;
       font-family: inherit;
-      font-size: 0.92rem;
+      font-size: 0.88rem;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
@@ -462,37 +465,38 @@
     }
 
     .preset-caption {
-      margin-top: 10px;
-      font-size: 0.83rem;
+      margin-top: 6px;
+      font-size: 0.78rem;
       color: var(--text-muted);
+      line-height: 1.3;
     }
 
     .error-banner {
-      margin-top: 12px;
-      padding: 12px 16px;
-      border-radius: 10px;
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 9px;
       background: var(--inactive-bg);
       border: 1px solid var(--inactive-border);
       color: var(--inactive-text);
-      font-size: 0.88rem;
+      font-size: 0.84rem;
       font-weight: 500;
     }
 
     .empty-state {
       text-align: center;
-      padding: 56px 24px;
+      padding: 40px 24px;
       color: var(--text-muted);
     }
 
     .empty-state-icon {
-      font-size: 2.4rem;
-      margin-bottom: 10px;
+      font-size: 2.2rem;
+      margin-bottom: 8px;
     }
 
     .empty-state h3 {
-      margin: 0 0 6px 0;
+      margin: 0 0 4px 0;
       color: var(--text-primary);
-      font-size: 1.1rem;
+      font-size: 1.05rem;
     }
 
     /* ---------------- Tabs ---------------- */
@@ -500,17 +504,17 @@
       display: flex;
       gap: 6px;
       border-bottom: 1px solid var(--border-color);
-      margin-bottom: 18px;
+      margin-bottom: 10px;
     }
 
     .tab-btn {
-      padding: 11px 18px;
+      padding: 7px 14px;
       border: none;
       border-bottom: 3px solid transparent;
       background: transparent;
       color: var(--text-muted);
       font-family: inherit;
-      font-size: 0.93rem;
+      font-size: 0.88rem;
       font-weight: 600;
       cursor: pointer;
       transition: color 0.15s ease, border-color 0.15s ease;
@@ -527,14 +531,14 @@
 
     /* ---------------- Verdict & Tab 1 ---------------- */
     .verdict-banner {
-      border-radius: 14px;
-      padding: 18px 22px;
-      margin-bottom: 18px;
+      border-radius: 12px;
+      padding: 10px 16px;
+      margin-bottom: 10px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 10px;
     }
 
     .verdict-banner.active {
@@ -552,11 +556,11 @@
     .verdict-main {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 2px;
     }
 
     .verdict-tag {
-      font-size: 0.76rem;
+      font-size: 0.7rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
@@ -564,7 +568,7 @@
     }
 
     .verdict-headline {
-      font-size: 1.35rem;
+      font-size: 1.12rem;
       font-weight: 700;
       letter-spacing: -0.02em;
     }
@@ -572,15 +576,15 @@
     .verdict-badges {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
     }
 
     .pill-badge {
       display: inline-flex;
       align-items: center;
-      padding: 6px 12px;
+      padding: 4px 10px;
       border-radius: 999px;
-      font-size: 0.82rem;
+      font-size: 0.76rem;
       font-weight: 600;
       background: rgba(255, 255, 255, 0.45);
       border: 1px solid currentColor;
@@ -591,9 +595,9 @@
     }
 
     .verified-banner {
-      border-radius: 12px;
-      padding: 12px 16px;
-      margin-bottom: 12px;
+      border-radius: 10px;
+      padding: 7px 14px;
+      margin-bottom: 8px;
       background: var(--bg-card);
       border: 1px solid var(--border-color);
       border-left: 5px solid var(--accent);
@@ -601,8 +605,8 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      font-size: 0.88rem;
+      gap: 8px;
+      font-size: 0.82rem;
       color: var(--text-secondary);
       box-shadow: var(--shadow-sm);
     }
@@ -614,20 +618,20 @@
     .three-col {
       display: grid;
       grid-template-columns: 1.1fr 1.2fr 1.2fr;
-      gap: 16px;
-      margin-bottom: 18px;
+      gap: 12px;
+      margin-bottom: 10px;
     }
 
     .two-col {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      margin-bottom: 18px;
+      gap: 12px;
+      margin-bottom: 10px;
     }
 
     .card-title {
-      margin: 0 0 12px 0;
-      font-size: 1rem;
+      margin: 0 0 8px 0;
+      font-size: 0.92rem;
       font-weight: 700;
       color: var(--text-primary);
     }
@@ -635,178 +639,114 @@
     .svg-box {
       background: #FFFFFF;
       border: 1px solid var(--border-color);
-      border-radius: 12px;
-      padding: 12px;
+      border-radius: 10px;
+      padding: 6px;
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 250px;
-      margin-bottom: 12px;
+      height: 165px;
+      margin-bottom: 8px;
       overflow: hidden;
     }
 
     .svg-box svg {
       max-width: 100%;
+      max-height: 100%;
+      width: auto;
       height: auto;
       display: block;
     }
 
     .smiles-pill {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.78rem;
-      padding: 8px 10px;
-      border-radius: 8px;
+      font-size: 0.72rem;
+      padding: 5px 8px;
+      border-radius: 7px;
       background: var(--bg-input);
       border: 1px solid var(--border-color);
       color: var(--text-secondary);
       word-break: break-all;
-      margin-bottom: 12px;
+      margin-bottom: 6px;
+      max-height: 44px;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .intel-box {
-      font-size: 0.84rem;
+      font-size: 0.76rem;
       color: var(--text-secondary);
-      padding: 10px 12px;
-      border-radius: 10px;
+      padding: 6px 9px;
+      border-radius: 8px;
       background: var(--bg-input);
       border: 1px solid var(--border-color);
-      line-height: 1.45;
-    }
-
-    .props-mini-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin-top: 12px;
-    }
-
-    .mini-stat {
-      background: var(--bg-input);
-      border: 1px solid var(--border-color);
-      border-radius: 10px;
-      padding: 10px 12px;
-    }
-
-    .mini-stat-label {
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      font-weight: 600;
-      margin-bottom: 3px;
-    }
-
-    .mini-stat-val {
-      font-size: 0.98rem;
-      font-weight: 700;
-      color: var(--text-primary);
+      line-height: 1.35;
     }
 
     /* ---------------- Tab 2: 2x3 Diagnostics Cards & Charts ---------------- */
     .diag-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
-      margin-bottom: 18px;
+      gap: 10px;
+      margin-bottom: 10px;
     }
 
     .diag-card {
       background: var(--bg-card);
       border: 1px solid var(--border-color);
-      border-radius: 12px;
-      padding: 16px 18px;
+      border-radius: 10px;
+      padding: 10px 14px;
       box-shadow: var(--shadow-sm);
     }
 
     .diag-label {
-      font-size: 0.78rem;
+      font-size: 0.72rem;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--text-muted);
-      margin-bottom: 6px;
+      margin-bottom: 3px;
     }
 
     .diag-value {
-      font-size: 1.35rem;
+      font-size: 1.15rem;
       font-weight: 700;
       color: var(--text-primary);
-      margin-bottom: 4px;
+      margin-bottom: 2px;
+      white-space: normal;
+      overflow: visible;
     }
 
     .diag-sub {
-      font-size: 0.82rem;
+      font-size: 0.76rem;
       color: var(--text-secondary);
-      line-height: 1.4;
+      line-height: 1.3;
     }
 
     .chart-box {
       width: 100%;
-      height: 330px;
+      height: 222px;
     }
 
     .export-bar {
       display: block;
-      margin-top: 6px;
+      margin-top: 4px;
     }
 
     .full-width-btn {
       width: 100%;
-      height: 44px;
+      height: 40px;
       color: #FFFFFF;
     }
 
-    .qsvm-details {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      padding: 14px 18px;
-      margin-bottom: 16px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .qsvm-details summary {
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 0.95rem;
-      color: var(--text-primary);
-      list-style-position: inside;
-    }
-
-    .qsvm-details-body {
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border-color);
-      font-size: 0.87rem;
-      color: var(--text-secondary);
-      line-height: 1.55;
-    }
-
-    .qsvm-code-box {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: var(--bg-input);
-      border: 1px solid var(--border-color);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.8rem;
-      color: var(--text-primary);
-      overflow-x: auto;
-    }
-
     .section-header-block {
-      margin-bottom: 14px;
+      margin-bottom: 8px;
     }
 
     .section-header-block h2 {
-      margin: 0 0 4px 0;
-      font-size: 1.2rem;
+      margin: 0;
+      font-size: 1.08rem;
       font-weight: 700;
       color: var(--text-primary);
-    }
-
-    .section-header-block p {
-      margin: 0;
-      font-size: 0.86rem;
-      color: var(--text-muted);
     }
 
     .breakdown-pill {
@@ -878,7 +818,7 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.85rem;
+      font-size: 0.81rem;
     }
 
     thead th {
@@ -886,13 +826,13 @@
       color: var(--text-secondary);
       font-weight: 600;
       text-align: left;
-      padding: 11px 14px;
+      padding: 7px 12px;
       border-bottom: 1px solid var(--border-color);
       white-space: nowrap;
     }
 
     tbody td {
-      padding: 10px 14px;
+      padding: 7px 12px;
       border-bottom: 1px solid var(--border-color);
       color: var(--text-primary);
     }
@@ -1024,20 +964,25 @@
     <!-- -------- WORKSTATION VIEW -------- -->
     <main id="workstation-main">
       <section class="card input-panel">
+        <div class="preset-top-row field-group">
+          <label class="field-label" for="preset-select">Reference Compound Preset</label>
+          <select id="preset-select" class="select-control">
+            <option value="">Select/enter the compound</option>
+            <option value="custom">Custom SMILES Entry</option>
+          </select>
+        </div>
+
         <div class="input-grid">
           <div class="field-group">
-            <label class="field-label" for="preset-select">Compound Selection</label>
-            <select id="preset-select" class="select-control">
-              <option value="">Select/enter the compound</option>
-              <option value="custom">Custom SMILES Entry</option>
-            </select>
+            <label class="field-label" for="chemical-name-input">Chemical Name</label>
+            <input id="chemical-name-input" class="input-control" type="text" placeholder="e.g., Bexarotene or Custom Candidate" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="smiles-input">Canonical / Isomeric SMILES</label>
-            <input id="smiles-input" class="input-control" type="text" placeholder="Select a preset or choose Custom SMILES Entry" readonly />
+            <label class="field-label" for="smiles-input">Molecular SMILES String</label>
+            <input id="smiles-input" class="input-control mono-input" type="text" placeholder="Select a preset or enter SMILES string" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="model-select">Inference Engine</label>
+            <label class="field-label" for="model-select">Predictive Architecture</label>
             <select id="model-select" class="select-control">
               <option value="all" selected>All Models (Consensus)</option>
               <option value="qsvm">Quantum SVM (QSVM)</option>
@@ -1047,16 +992,6 @@
           </div>
           <div>
             <button id="screen-btn" class="primary-btn" type="button">Screen compound</button>
-          </div>
-        </div>
-
-        <div id="custom-name-row" class="custom-name-row hidden">
-          <div class="field-group">
-            <label class="field-label" for="custom-name-input">Compound Label (Optional)</label>
-            <input id="custom-name-input" class="input-control" type="text" placeholder="e.g., Olaparib or Custom Candidate" />
-          </div>
-          <div class="preset-caption" style="margin-top: 18px;">
-            Enter any chemically valid SMILES string. Named compounds are verified against the ChEMBL/PubChem structure registry.
           </div>
         </div>
 
@@ -1137,7 +1072,6 @@
         <div id="tab-diagnostics" class="hidden">
           <div class="section-header-block">
             <h2 id="diag-section-title">Structural &amp; Feature Space Diagnostics</h2>
-            <p id="diag-section-subtitle">2048-bit Morgan Fingerprint Activation, Ring Topology, Physicochemical Descriptors &amp; Quantum Kernel Statevector Diagnostics</p>
           </div>
 
           <div id="diag-grid" class="diag-grid"></div>
@@ -1152,11 +1086,6 @@
               <div id="ring-arch-chart" class="chart-box"></div>
             </div>
           </div>
-
-          <details class="qsvm-details">
-            <summary>Quantum Kernel Hilbert Space Formulation (PennyLane Statevector Diagnostics)</summary>
-            <div id="qsvm-details-body" class="qsvm-details-body"></div>
-          </details>
 
           <div class="export-bar">
             <button id="export-pdf-btn" class="primary-btn full-width-btn" type="button">📑 Export PDF Report</button>
@@ -1334,33 +1263,36 @@
       }
     }
 
+    function cleanPresetDescription(desc) {
+      return String(desc || "")
+        .replace(/\s*\(ChEMBL Phase[^)]*\)/gi, "")
+        .replace(/\s+\./g, ".")
+        .trim();
+    }
+
     function handlePresetChange() {
       const val = $("preset-select").value;
+      const nameInput = $("chemical-name-input");
       const smilesInput = $("smiles-input");
-      const customRow = $("custom-name-row");
       const descEl = $("preset-description");
       $("screen-error").classList.add("hidden");
 
       if (!val) {
+        nameInput.value = "";
         smilesInput.value = "";
-        smilesInput.readOnly = true;
-        smilesInput.placeholder = "Select a preset or choose Custom SMILES Entry";
-        customRow.classList.add("hidden");
         descEl.classList.add("hidden");
       } else if (val === "custom") {
+        nameInput.value = "";
         smilesInput.value = "";
-        smilesInput.readOnly = false;
-        smilesInput.placeholder = "Enter SMILES string (e.g., CC(=O)Oc1ccccc1C(=O)O)";
-        customRow.classList.remove("hidden");
         descEl.classList.add("hidden");
-        smilesInput.focus();
+        nameInput.focus();
       } else {
         const meta = state.presets[val];
+        nameInput.value = val;
         smilesInput.value = meta ? meta.smiles : "";
-        smilesInput.readOnly = true;
-        customRow.classList.add("hidden");
         if (meta && meta.description) {
-          descEl.textContent = `${meta.indication || "Benchmark"} — ${meta.description}`;
+          const cleanDesc = cleanPresetDescription(meta.description);
+          descEl.textContent = `${meta.indication || "Benchmark"} — ${cleanDesc}`;
           descEl.classList.remove("hidden");
         } else {
           descEl.classList.add("hidden");
@@ -1375,15 +1307,14 @@
       const errBox = $("screen-error");
       errBox.classList.add("hidden");
 
-      if (!presetVal || !smiles) {
-        errBox.textContent = "Please select a compound preset or enter a valid SMILES structure first.";
+      if (!smiles) {
+        errBox.textContent = "Please select a reference preset or enter a valid SMILES structure first.";
         errBox.classList.remove("hidden");
         return;
       }
 
-      const compoundName = presetVal === "custom"
-        ? ($("custom-name-input").value.trim() || "Custom Candidate")
-        : presetVal;
+      const typedName = $("chemical-name-input").value.trim();
+      const compoundName = typedName || (presetVal && presetVal !== "custom" ? presetVal : "Custom Candidate");
 
       const btn = $("screen-btn");
       btn.disabled = true;
@@ -1408,6 +1339,7 @@
         $("empty-state").classList.add("hidden");
         $("results-section").classList.remove("hidden");
         renderResults(data);
+        setTimeout(() => switchTab(state.activeTab), 20);
       } catch (err) {
         errBox.textContent = err.message || "Unable to complete screening request.";
         errBox.classList.remove("hidden");
@@ -1531,17 +1463,6 @@
         </div>
       `).join("");
 
-      // Collapsible QSVM Statevector Diagnostics Panel
-      const qsvmProbText = qsvm.prediction
-        ? `${qsvm.prediction} — P(Active): ${(Number(qsvm.p_active || 0) * 100).toFixed(1)}%, Decision Margin: ${qsvm.decision_margin}, Fidelity: ${qsvm.quantum_kernel_fidelity ?? "Exact Statevector"}, Latency: ${qsvm.inference_time_ms} ms`
-        : "Quantum SVM was not included in this single-model inference selection.";
-      $("qsvm-details-body").innerHTML = `
-        <div><strong>Circuit Architecture:</strong> 6-Qubit <code>ZZFeatureMap</code> (reps = 2, linear entanglement) simulated over exact 64-D Hilbert statevector space (<code>2⁶ = 64</code> basis states) via PennyLane <code>default.qubit</code>.</div>
-        <div style="margin-top: 6px;"><strong>Run Telemetry (${escapeHtml(data.compound_name)}):</strong> ${escapeHtml(qsvmProbText)}</div>
-        <div style="margin-top: 6px;"><strong>Applicability Domain &amp; Fingerprint Context:</strong> Max training Tanimoto similarity = <code>${Number(data.max_similarity || 0).toFixed(3)}</code> (${data.in_domain ? "Within Domain ≥ 0.350" : "Out of Domain < 0.350"}); Morgan active bits = <code>${fpSum.active_bits ?? 0} / ${fpSum.total_bits ?? 2048}</code> (${Number(fpSum.bit_density_pct || 0).toFixed(2)}% density).</div>
-        <div class="qsvm-code-box">U_Φ(x) = [ exp(i · Σ φ_j(x) Z_j + i · Σ φ_{j,k}(x) Z_j Z_k) H^⊗6 ]² |0⟩^⊗6   |   K_Q(x_i, x_j) = |⟨Φ(x_i) | Φ(x_j)⟩|²</div>
-      `;
-
       renderScreeningCharts(data);
     }
 
@@ -1551,8 +1472,8 @@
       const baseLayout = {
         paper_bgcolor: "rgba(0,0,0,0)",
         plot_bgcolor: "rgba(0,0,0,0)",
-        font: { family: "Inter, sans-serif", color: c.text, size: 12 },
-        margin: { t: 28, r: 24, b: 48, l: 44 },
+        font: { family: "Inter, sans-serif", color: c.text, size: 11 },
+        margin: { t: 18, r: 16, b: 42, l: 40 },
       };
 
       // 1. Model Confidence Comparison (Tab 1 Middle: Active Prob #10B981 vs Inactive Prob #EF4444 + 50% Threshold)
@@ -1627,7 +1548,7 @@
         },
       ], {
         ...baseLayout,
-        margin: { t: 24, r: 44, b: 44, l: 44 },
+        margin: { t: 18, r: 36, b: 36, l: 36 },
         polar: {
           bgcolor: "rgba(0,0,0,0)",
           radialaxis: { visible: true, range: [0, maxVal], gridcolor: c.grid, tickfont: { color: c.muted, size: 10 } },
@@ -1644,7 +1565,7 @@
 
       Plotly.newPlot("fp-donut-chart", [{
         type: "pie",
-        hole: 0.58,
+        hole: 0.56,
         labels: ["Active Bits (1)", "Inactive Bits (0)"],
         values: [activeBits, inactiveBits],
         marker: { colors: [c.accent, emptyBitColor] },
@@ -1653,18 +1574,18 @@
         sort: false,
       }], {
         ...baseLayout,
-        margin: { t: 20, r: 20, b: 64, l: 20 },
+        margin: { t: 10, r: 16, b: 48, l: 16 },
         legend: {
           orientation: "h",
-          y: -0.16,
+          y: -0.14,
           x: 0.5,
           xanchor: "center",
           yanchor: "top",
-          font: { color: c.text, size: 12 },
+          font: { color: c.text, size: 11 },
         },
       }, { displayModeBar: false, responsive: true });
 
-      // 4. Ring Architecture Bar Chart (Tab 2 Right)
+      // 4. Ring Architecture Bar Chart (Tab 2 Right — Multi-Color Palette + ~18% Top Headroom)
       const ringLabels = [
         "Total Rings",
         "Aromatic Rings",
@@ -1681,19 +1602,28 @@
         Number(fpSum.carbocyclic_rings ?? 0),
         Number(fpSum.heterocyclic_rings ?? 0),
       ];
+      const ringColors = ["#0F172A", "#0D9488", "#3B82F6", "#64748B", "#8B5CF6", "#F59E0B"];
+      const maxRingVal = Math.max(1, ...ringValues);
+      const ringYMax = Math.max(1.25, Number((maxRingVal * 1.18 + 0.15).toFixed(2)));
 
       Plotly.newPlot("ring-arch-chart", [{
         type: "bar",
         x: ringLabels,
         y: ringValues,
-        marker: { color: c.accent },
+        marker: { color: ringColors },
         text: ringValues,
         textposition: "outside",
+        cliponaxis: false,
       }], {
         ...baseLayout,
-        margin: { t: 24, r: 20, b: 64, l: 44 },
-        yaxis: { title: "Ring Count", gridcolor: c.grid, rangemode: "tozero", dtick: 1 },
-        xaxis: { gridcolor: c.grid, tickangle: -18 },
+        margin: { t: 22, r: 14, b: 52, l: 38 },
+        yaxis: {
+          title: "Ring Count",
+          gridcolor: c.grid,
+          range: [0, ringYMax],
+          dtick: 1,
+        },
+        xaxis: { gridcolor: c.grid, tickangle: -16 },
       }, { displayModeBar: false, responsive: true });
     }
 
@@ -1882,6 +1812,9 @@
       $("preset-select").addEventListener("change", handlePresetChange);
       $("screen-btn").addEventListener("click", runScreening);
       $("smiles-input").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") runScreening();
+      });
+      $("chemical-name-input").addEventListener("keydown", (e) => {
         if (e.key === "Enter") runScreening();
       });
 

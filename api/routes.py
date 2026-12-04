@@ -75,35 +75,45 @@ class CSVExportRequest(BaseModel):
     current_result: Optional[Dict[str, Any]] = None
 
 
+def _clean_preset_description(desc: str) -> str:
+    """Strips '(ChEMBL Phase ...)' clinical tags from preset description strings."""
+    cleaned = re.sub(r"\s*\(ChEMBL Phase[^)]*\)", "", str(desc or ""), flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s+\.", ".", cleaned).strip()
+    return cleaned
+
+
 BALANCED_PRESETS: Dict[str, Dict[str, Any]] = {
-    "Bexarotene": SAMPLE_MOLECULES["Bexarotene"],
-    "Gefitinib": SAMPLE_MOLECULES["Gefitinib"],
-    "Imatinib": SAMPLE_MOLECULES["Imatinib"],
-    "Erlotinib": SAMPLE_MOLECULES["Erlotinib"],
-    "Fluorouracil": SAMPLE_MOLECULES["Fluorouracil"],
-    "CHEMBL42035": SAMPLE_MOLECULES["CHEMBL42035"],
-    "CHEMBL22036": SAMPLE_MOLECULES["CHEMBL22036"],
-    "Aspirin": {
-        "smiles": "CC(=O)Oc1ccccc1C(=O)O",
-        "description": "Cyclooxygenase (COX) NSAID reference control with negative antineoplastic baseline.",
-        "indication": "Non-Oncology NSAID Control",
-        "clinical_phase": 4,
-        "true_activity": "Inactive",
-    },
-    "Caffeine": {
-        "smiles": "Cn1c(=O)c2c(ncn2C)n(C)c1=O",
-        "description": "Methylxanthine CNS stimulant benchmark used as non-cytotoxic baseline control.",
-        "indication": "Non-Oncology Reference Control",
-        "clinical_phase": 4,
-        "true_activity": "Inactive",
-    },
-    "Ibuprofen": {
-        "smiles": "CC(C)Cc1ccc(C(C)C(=O)O)cc1",
-        "description": "Propionic acid NSAID control compound outside primary kinase oncology targets.",
-        "indication": "Non-Oncology Analgesic Control",
-        "clinical_phase": 4,
-        "true_activity": "Inactive",
-    },
+    name: {**meta, "description": _clean_preset_description(meta.get("description", ""))}
+    for name, meta in {
+        "Bexarotene": SAMPLE_MOLECULES["Bexarotene"],
+        "Gefitinib": SAMPLE_MOLECULES["Gefitinib"],
+        "Imatinib": SAMPLE_MOLECULES["Imatinib"],
+        "Erlotinib": SAMPLE_MOLECULES["Erlotinib"],
+        "Fluorouracil": SAMPLE_MOLECULES["Fluorouracil"],
+        "CHEMBL42035": SAMPLE_MOLECULES["CHEMBL42035"],
+        "CHEMBL22036": SAMPLE_MOLECULES["CHEMBL22036"],
+        "Aspirin": {
+            "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+            "description": "Cyclooxygenase (COX) NSAID reference control with negative antineoplastic baseline.",
+            "indication": "Non-Oncology NSAID Control",
+            "clinical_phase": 4,
+            "true_activity": "Inactive",
+        },
+        "Caffeine": {
+            "smiles": "Cn1c(=O)c2c(ncn2C)n(C)c1=O",
+            "description": "Methylxanthine CNS stimulant benchmark used as non-cytotoxic baseline control.",
+            "indication": "Non-Oncology Reference Control",
+            "clinical_phase": 4,
+            "true_activity": "Inactive",
+        },
+        "Ibuprofen": {
+            "smiles": "CC(C)Cc1ccc(C(C)C(=O)O)cc1",
+            "description": "Propionic acid NSAID control compound outside primary kinase oncology targets.",
+            "indication": "Non-Oncology Analgesic Control",
+            "clinical_phase": 4,
+            "true_activity": "Inactive",
+        },
+    }.items()
 }
 
 
