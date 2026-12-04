@@ -99,12 +99,12 @@ def generate_static_radar_chart_png(properties: Dict[str, Any], compound_name: s
 
     ax.set_xticks(angles[:-1])
     ax.set_xticklabels(labels, fontsize=6.0, color='#0F172A')
-    ax.tick_params(axis='x', pad=6)
+    ax.tick_params(axis='x', pad=8)
     max_val = max(1.5, max(radar_data["normalized_values"]) + 0.2)
     ax.set_ylim(0, max_val)
     ax.tick_params(axis='y', labelsize=5.5, colors='#64748B')
-    ax.set_title('Oral Drug-Likeness Radar (Lipinski & Veber)', fontsize=8.0, fontweight='bold', color='#0F172A', pad=12)
-    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.22), ncol=2, fontsize=6, framealpha=0.9)
+    ax.set_title('Oral Drug-Likeness Radar (Lipinski & Veber)', fontsize=8.0, fontweight='bold', color='#0F172A', pad=14)
+    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.26), ncol=2, fontsize=6, framealpha=0.95)
 
     plt.tight_layout()
     buf = io.BytesIO()
@@ -281,6 +281,18 @@ def generate_cancer_discovery_pdf(
         parent=body_style,
         fontName='Helvetica-Bold'
     )
+    table_header_style = ParagraphStyle(
+        'DocTableHeader',
+        parent=body_bold,
+        textColor=colors.white,
+        alignment=1
+    )
+    table_header_left = ParagraphStyle(
+        'DocTableHeaderLeft',
+        parent=body_bold,
+        textColor=colors.white,
+        alignment=0
+    )
     code_style = ParagraphStyle(
         'DocCode',
         parent=body_style,
@@ -424,11 +436,11 @@ def generate_cancer_discovery_pdf(
     elements.append(Paragraph("2. Multi-Model Cancer Activity Predictions & Confidence", h2_style))
     pred_rows = [
         [
-            Paragraph("<b>Model Architecture</b>", body_bold),
-            Paragraph("<b>Predicted Class</b>", body_bold),
-            Paragraph("<b>Active Conf. (%)</b>", body_bold),
-            Paragraph("<b>Decision Margin</b>", body_bold),
-            Paragraph("<b>Inference Time</b>", body_bold)
+            Paragraph("<b>Model Architecture</b>", table_header_left),
+            Paragraph("<b>Predicted Class</b>", table_header_style),
+            Paragraph("<b>Active Conf. (%)</b>", table_header_style),
+            Paragraph("<b>Decision Margin</b>", table_header_style),
+            Paragraph("<b>Inference Time</b>", table_header_style)
         ]
     ]
 
@@ -451,12 +463,12 @@ def generate_cancer_discovery_pdf(
 
     pred_table = Table(pred_rows, colWidths=[2.1 * inch, 1.3 * inch, 1.3 * inch, 1.3 * inch, 1.3 * inch])
     pred_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0F172A')),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#132E2C')),
         ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
         ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
         ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F8FAFC')]),
-        ('TOPPADDING', (0, 0), (-1, -1), 4),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('TOPPADDING', (0, 0), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
         ('ALIGN', (1, 0), (-1, -1), 'CENTER'),
     ]))
     elements.append(pred_table)
@@ -499,9 +511,87 @@ def generate_cancer_discovery_pdf(
             ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
         ]))
         elements.append(charts_table)
-        elements.append(Spacer(1, 6))
+        elements.append(Spacer(1, 8))
     except Exception as e:
         print(f"[PDFGenerator] Warning: Chart rendering skipped: {e}")
+
+    # 4. Automated Assay Interpretation & Recommended Validation Workflow
+    elements.append(Paragraph("4. Automated Assay Interpretation & Recommended Validation Workflow", h2_style))
+
+    vote_details = []
+    conf_vals = []
+    for m_key, m_label in [("svm", "SVM"), ("rf", "RF"), ("qsvm", "QSVM")]:
+        m_res = predictions.get(m_key)
+        if m_res:
+            p_act = float(m_res.get("p_active", 0.0)) * 100.0
+            m_pred = str(m_res.get("prediction", "N/A")).upper()
+            vote_details.append(f"{m_label}: {m_pred} ({p_act:.1f}%)")
+            if (is_active and m_pred == "ACTIVE") or ((not is_active) and m_pred == "INACTIVE"):
+                conf_vals.append(p_act if is_active else (100.0 - p_act))
+    mean_agree_conf = (sum(conf_vals) / len(conf_vals)) if conf_vals else 50.0
+    ad_summary = (
+        f"In-Domain (Max Tanimoto: {max_similarity:.3f} >= 0.35)"
+        if in_domain and max_similarity is not None
+        else (
+            f"Out-of-Domain (Max Tanimoto: {max_similarity:.3f} < 0.35; wet-lab confirmation essential)"
+            if (not in_domain) and max_similarity is not None
+            else ("In-Domain" if in_domain else "Out-of-Domain")
+        )
+    )
+    consensus_text = (
+        f"<b>{compound_name or 'Candidate'}</b> achieved a {active_count}/{max(1, total_m)} model vote for "
+        f"<b>{'ACTIVE' if is_active else 'INACTIVE'}</b> cancer bioactivity (mean supporting confidence: "
+        f"<b>{mean_agree_conf:.1f}%</b>). Individual model outputs — {', '.join(vote_details) or 'N/A'}. "
+        f"Applicability Domain: <b>{ad_summary}</b>."
+    )
+
+    mw_v = properties.get("molecular_weight", "N/A")
+    logp_v = properties.get("alogp", "N/A")
+    tpsa_v = properties.get("polar_surface_area", "N/A")
+    rot_v = properties.get("rotatable_bonds", 0)
+    hbd_v = properties.get("hbd", 0)
+    hba_v = properties.get("hba", 0)
+    ro5_v = properties.get("ro5_violations", 0)
+    veber_ok = (float(tpsa_v) <= 140.0 if isinstance(tpsa_v, (int, float)) else True) and int(rot_v) <= 10
+    druggability_text = (
+        f"MW {mw_v} Da, AlogP {logp_v}, TPSA {tpsa_v} Å², Rotatable Bonds {rot_v}, HBD/HBA {hbd_v}/{hba_v}. "
+        f"Lipinski Ro5 status: <b>{druglike_str}</b> ({ro5_v}/4 violations); Veber oral permeability rules "
+        f"({'Satisfied' if veber_ok else 'Borderline — monitor efflux/solubility'})."
+    )
+
+    if is_active:
+        followup_text = (
+            "<b>Tier 1 (Cellular Efficacy):</b> Run 72-hr dose-response viability assays (MTT / CellTiter-Glo) across "
+            "representative oncology cell lines (e.g., MCF-7, A549, HeLa) alongside non-tumorigenic control cells (MCF-10A) "
+            "to determine IC50 and selectivity index. <b>Tier 2 (Mechanism & ADME):</b> Perform biochemical target-engagement "
+            "validation and kinetic aqueous solubility / metabolic stability (HLM) screening."
+        )
+    else:
+        followup_text = (
+            "<b>Negative Control Disposition:</b> Computational consensus predicts low oncology activity; retain as an "
+            "inactive baseline/specificity control unless orthogonal target hypotheses or an Out-of-Domain scaffold notice "
+            "justify focused single-dose (10 µM) phenotypic counter-screening."
+        )
+
+    workflow_rows = [
+        [Paragraph("<b>Assessment Stage</b>", table_header_left), Paragraph("<b>Automated Findings & Recommended Actions</b>", table_header_left)],
+        [Paragraph("<b>Consensus Bioactivity Interpretation</b>", body_bold), Paragraph(consensus_text, body_style)],
+        [Paragraph("<b>Lipinski / Veber Oral Druggability</b>", body_bold), Paragraph(druggability_text, body_style)],
+        [Paragraph("<b>Recommended In-Vitro Follow-Up</b>", body_bold), Paragraph(followup_text, body_style)],
+    ]
+    workflow_table = Table(workflow_rows, colWidths=[2.1 * inch, 5.2 * inch])
+    workflow_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#132E2C')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F8FAFC')]),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('TOPPADDING', (0, 0), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ('LEFTPADDING', (0, 0), (-1, -1), 7),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 7),
+    ]))
+    elements.append(KeepTogether([workflow_table]))
 
     doc.build(elements)
     return buf.getvalue()

@@ -57,84 +57,86 @@ if "current_result" not in st.session_state:
 def get_theme_palette(theme: str) -> Dict[str, str]:
     if theme == "dark":
         return {
-            "bg": "#131722",
-            "surface": "#1C2230",
-            "surface_alt": "#171D2B",
-            "border": "#2E374A",
-            "text": "#F1F5F9",
-            "muted": "#94A3B8",
-            "header_bg": "linear-gradient(135deg, #1C2230 0%, #242B3D 100%)",
-            "header_border": "#2E374A",
-            "header_title": "#F1F5F9",
-            "header_sub": "#94A3B8",
-            "tab_active_bg": "#1C2230",
-            "tab_active_text": "#7AA6F8",
-            "tab_inactive_text": "#94A3B8",
+            "bg": "#101615",
+            "surface": "#18201F",
+            "surface_alt": "#202B29",
+            "border": "#2A3836",
+            "text": "#F8FAFC",
+            "muted": "#E2E8F0",
+            "accent": "#2DD4BF",
+            "header_bg": "#132E2C",
+            "header_border": "#2A3836",
+            "header_accent": "#2DD4BF",
+            "header_title": "#F8FAFC",
+            "header_sub": "#CBD5E1",
+            "tab_active_bg": "#18201F",
+            "tab_active_text": "#2DD4BF",
+            "tab_inactive_text": "#CBD5E1",
             "plotly_template": "plotly_dark",
             "paper_bg": "rgba(0,0,0,0)",
             "plot_bg": "rgba(0,0,0,0)",
-            "verdict_active_bg": "#143329",
-            "verdict_active_border": "#225947",
+            "verdict_active_bg": "#132E2C",
+            "verdict_active_border": "#2DD4BF",
             "verdict_active_text": "#A7F3D0",
             "verdict_inactive_bg": "#361B20",
-            "verdict_inactive_border": "#6B2D38",
+            "verdict_inactive_border": "#F87171",
             "verdict_inactive_text": "#FECDD3",
-            "verdict_desc": "#E2E8F0",
-            "verified_bg": "#172B42",
-            "verified_border": "#294A70",
-            "verified_text": "#BAE6FD",
+            "verdict_desc": "#F8FAFC",
+            "verified_bg": "#132E2C",
+            "verified_border": "#2DD4BF",
+            "verified_text": "#CCFBF1",
             "warn_bg": "#2E2614",
-            "warn_border": "#665122",
+            "warn_border": "#F59E0B",
             "warn_text": "#FDE68A",
-            "table_head_bg": "#171D2B",
-            "table_head_text": "#F1F5F9",
-            "table_row_border": "#2E374A",
-            "badge_active_bg": "#143329",
-            "badge_active_text": "#A7F3D0",
-            "badge_inactive_bg": "#361B20",
-            "badge_inactive_text": "#FECDD3",
-            "option_hover": "#262F42",
+            "table_head_bg": "#202B29",
+            "table_head_text": "#F8FAFC",
+            "table_row_border": "#2A3836",
+            "badge_active_bg": "#134E4A",
+            "badge_active_text": "#99F6E4",
+            "badge_inactive_bg": "#7F1D1D",
+            "badge_inactive_text": "#FECACA",
+            "option_hover": "#202B29",
         }
     return {
-        "bg": "#F6F8FB",
+        "bg": "#F3F6F5",
         "surface": "#FFFFFF",
         "surface_alt": "#F8FAFC",
-        "border": "#DCE4F0",
-        "text": "#1E293B",
+        "border": "#CBD5D1",
+        "text": "#0F172A",
         "muted": "#475569",
-        "header_bg": "linear-gradient(135deg, #E8F0FE 0%, #F3E8FF 100%)",
-        "header_border": "#D6E2F5",
-        "header_title": "#1E293B",
-        "header_sub": "#475569",
+        "accent": "#0D9488",
+        "header_bg": "#CCFBF1",
+        "header_border": "#99F6E4",
+        "header_accent": "#0D9488",
+        "header_title": "#0F172A",
+        "header_sub": "#334155",
         "tab_active_bg": "#FFFFFF",
-        "tab_active_text": "#5B8DEF",
-        "tab_inactive_text": "#64748B",
+        "tab_active_text": "#0D9488",
+        "tab_inactive_text": "#475569",
         "plotly_template": "plotly_white",
         "paper_bg": "rgba(0,0,0,0)",
         "plot_bg": "rgba(0,0,0,0)",
-        "verdict_active_bg": "#E6F7F0",
-        "verdict_active_border": "#A3E4C6",
+        "verdict_active_bg": "#ECFDF5",
+        "verdict_active_border": "#0D9488",
         "verdict_active_text": "#0F5132",
-        "verdict_inactive_bg": "#FDECEC",
-        "verdict_inactive_border": "#F5B7B7",
+        "verdict_inactive_bg": "#FEF2F2",
+        "verdict_inactive_border": "#F87171",
         "verdict_inactive_text": "#842029",
-        "verdict_desc": "#1E293B",
-        "verified_bg": "#E8F4FD",
-        "verified_border": "#B6DCFA",
-        "verified_text": "#0C4A6E",
+        "verdict_desc": "#0F172A",
+        "verified_bg": "#E6FFFA",
+        "verified_border": "#5EEAD4",
+        "verified_text": "#115E59",
         "warn_bg": "#FFF8E6",
-        "warn_border": "#F5DFA3",
+        "warn_border": "#F59E0B",
         "warn_text": "#664D03",
         "table_head_bg": "#F8FAFC",
-        "table_head_text": "#1E293B",
-        "table_row_border": "#E8EEF7",
-        "badge_active_bg": "#E6F7F0",
-        "badge_active_border": "#A3E4C6",
-        "badge_active_text": "#0F5132",
-        "badge_inactive_bg": "#FDECEC",
-        "badge_inactive_border": "#F5B7B7",
-        "badge_inactive_text": "#842029",
-        "option_hover": "#EEF3FB",
+        "table_head_text": "#0F172A",
+        "table_row_border": "#E2E8F0",
+        "badge_active_bg": "#CCFBF1",
+        "badge_active_text": "#0F766E",
+        "badge_inactive_bg": "#FEE2E2",
+        "badge_inactive_text": "#B91C1C",
+        "option_hover": "#CCFBF1",
     }
 
 
@@ -143,7 +145,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
     st.markdown(
         f"""
         <style>
-            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
 
             html, body, [class*="css"], .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"], .main {{
                 font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
@@ -153,94 +155,120 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
 
             code, pre {{
                 font-family: 'JetBrains Mono', monospace !important;
-                color: {'#93C5FD' if theme == 'dark' else '#467AE0'} !important;
+                color: {'#5EEAD4' if theme == 'dark' else '#0F766E'} !important;
             }}
 
             /* High-contrast typography across Streamlit text & widget labels */
-            [data-testid="stMarkdownContainer"] p,
-            [data-testid="stMarkdownContainer"] li,
-            [data-testid="stMarkdownContainer"] span,
-            [data-testid="stMarkdownContainer"] label,
-            [data-testid="stMarkdownContainer"] h1,
-            [data-testid="stMarkdownContainer"] h2,
-            [data-testid="stMarkdownContainer"] h3,
-            [data-testid="stMarkdownContainer"] h4,
-            [data-testid="stMarkdownContainer"] h5,
-            [data-testid="stMarkdownContainer"] h6,
-            [data-testid="stWidgetLabel"] p,
-            [data-testid="stWidgetLabel"] label {{
+            [data-testid="stMarkdownContainer"] *,
+            [data-testid="stWidgetLabel"] *,
+            [data-testid="stCaptionContainer"],
+            [data-testid="stCaptionContainer"] * {{
                 color: {pal['text']} !important;
             }}
-
             [data-testid="stCaptionContainer"],
-            [data-testid="stCaptionContainer"] p {{
+            [data-testid="stCaptionContainer"] * {{
                 color: {pal['muted']} !important;
             }}
 
-            /* Pastel Hero Header Banner */
+            /* Botanical Emerald Bold Matte Hero Header Banner */
             .app-header {{
                 background: {pal['header_bg']};
                 border: 1px solid {pal['header_border']};
+                border-left: 6px solid {pal['header_accent']};
                 border-radius: 12px;
                 padding: 18px 24px;
                 margin-bottom: 16px;
                 box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
             }}
             .app-title {{
-                font-size: 20px;
-                font-weight: 700;
-                letter-spacing: -0.015em;
+                font-size: clamp(1.4rem, 2.5vw, 2.1rem);
+                font-weight: 800;
+                letter-spacing: -0.02em;
+                line-height: 1.25;
                 margin: 0;
+                white-space: normal;
+                word-break: break-word;
                 color: {pal['header_title']} !important;
             }}
             .app-subtitle {{
                 font-size: 13px;
                 color: {pal['header_sub']} !important;
-                margin: 4px 0 0 0;
-                font-weight: 400;
+                margin: 5px 0 0 0;
+                font-weight: 500;
             }}
 
-            /* Top-Right Circular Profile Popover Row */
+            /* Top-Right Circular Controls (Theme Toggle + Google-Style Avatar Popover) */
             div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) {{
                 margin-bottom: 6px !important;
                 align-items: center !important;
             }}
-            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stColumn"]:last-child > div,
+            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stColumn"]:last-child [data-testid="stHorizontalBlock"] {{
+                justify-content: flex-end !important;
+                align-items: center !important;
+                gap: 8px !important;
+            }}
+            .st-key-btn_theme_toggle {{
+                display: flex !important;
+                justify-content: flex-end !important;
+            }}
+            .st-key-btn_theme_toggle button {{
+                width: 40px !important;
+                height: 40px !important;
+                min-height: 40px !important;
+                padding: 0 !important;
+                border-radius: 50% !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                font-size: 17px !important;
+                background-color: {pal['surface']} !important;
+                border: 1px solid {pal['border']} !important;
+                color: {pal['text']} !important;
+                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+            }}
+            .st-key-btn_theme_toggle button:hover {{
+                border-color: {pal['accent']} !important;
+                transform: scale(1.04);
+            }}
+            .st-key-user_avatar_popover,
             div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] {{
                 display: flex !important;
                 justify-content: flex-end !important;
-                width: 100%;
             }}
-            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > button,
-            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > div > button,
+            [data-testid="stPopover"] > button,
+            [data-testid="stPopover"] > div > button,
             .st-key-user_avatar_popover > button,
             .st-key-user_avatar_popover > div > button {{
-                border-radius: 50% !important;
-                width: 44px !important;
-                height: 44px !important;
-                min-height: 44px !important;
+                width: 40px !important;
+                height: 40px !important;
+                min-height: 40px !important;
                 padding: 0 !important;
+                border-radius: 50% !important;
                 display: flex !important;
                 align-items: center !important;
                 justify-content: center !important;
-                font-weight: 700 !important;
+                font-weight: 800 !important;
                 font-size: 16px !important;
-                background: linear-gradient(135deg, #5B8DEF, #7C9CF5) !important;
+                background: #0D9488 !important;
                 color: #FFFFFF !important;
-                border: 2px solid #5B8DEF !important;
-                box-shadow: 0 2px 10px rgba(91, 141, 239, 0.28) !important;
+                border: 2px solid {'#2DD4BF' if theme == 'dark' else '#0D9488'} !important;
+                box-shadow: 0 2px 8px rgba(13, 148, 136, 0.30) !important;
             }}
-            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > button:hover,
-            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > div > button:hover,
+            [data-testid="stPopover"] > button *,
+            [data-testid="stPopover"] > div > button *,
+            .st-key-user_avatar_popover > button *,
+            .st-key-user_avatar_popover > div > button * {{
+                color: #FFFFFF !important;
+            }}
+            [data-testid="stPopover"] > button:hover,
+            [data-testid="stPopover"] > div > button:hover,
             .st-key-user_avatar_popover > button:hover,
             .st-key-user_avatar_popover > div > button:hover {{
-                border-color: #467AE0 !important;
+                background: #0F766E !important;
+                border-color: #2DD4BF !important;
                 transform: scale(1.04);
             }}
-            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > button svg,
-            div[data-testid="stHorizontalBlock"]:has(.top-avatar-anchor) [data-testid="stPopover"] > div > button svg,
-            .st-key-user_avatar_popover > button svg,
-            .st-key-user_avatar_popover > div > button svg {{
+            [data-testid="stPopover"] svg {{
                 display: none !important;
             }}
 
@@ -248,16 +276,17 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             [data-baseweb="input"] > div,
             [data-baseweb="input"] input,
             [data-baseweb="select"] > div,
+            [data-baseweb="select"] *,
             [data-baseweb="select"] span,
+            [data-baseweb="select"] div,
             [data-baseweb="select"] input,
             .stTextInput > div > div > input,
             .stSelectbox > div > div {{
-                background-color: {pal['surface']} !important;
-                border-radius: 12px !important;
-                border: 1px solid {pal['border']} !important;
+                background-color: {pal['surface_alt']} !important;
+                border-radius: 10px !important;
+                border-color: {pal['border']} !important;
                 color: {pal['text']} !important;
                 font-size: 13px !important;
-                box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03) !important;
             }}
             [data-baseweb="input"] input,
             [data-baseweb="select"] input {{
@@ -269,24 +298,41 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             }}
             [data-baseweb="popover"],
             [data-baseweb="popover"] > div,
-            [data-testid="stPopoverBody"] {{
+            [data-testid="stPopoverBody"],
+            [data-testid="stPopoverBody"] * {{
                 background-color: {pal['surface']} !important;
-                border: 1px solid {pal['border']} !important;
+                border-color: {pal['border']} !important;
                 color: {pal['text']} !important;
+            }}
+            [data-baseweb="popover"],
+            [data-testid="stPopoverBody"] {{
+                border: 1px solid {pal['border']} !important;
                 border-radius: 12px !important;
-                box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08) !important;
+                box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14) !important;
             }}
             [data-testid="stPopoverBody"] button {{
                 width: 100% !important;
                 height: auto !important;
-                border-radius: 10px !important;
+                min-height: 36px !important;
+                border-radius: 8px !important;
                 padding: 8px 14px !important;
-            }}
-            [role="listbox"],
-            [role="listbox"] ul {{
-                background-color: {pal['surface']} !important;
+                background-color: {pal['surface_alt']} !important;
                 border: 1px solid {pal['border']} !important;
                 color: {pal['text']} !important;
+            }}
+            [data-testid="stPopoverBody"] button:hover {{
+                background-color: {pal['option_hover']} !important;
+                border-color: {pal['accent']} !important;
+            }}
+            [role="listbox"],
+            [role="listbox"] *,
+            [role="listbox"] ul {{
+                background-color: {pal['surface']} !important;
+                border-color: {pal['border']} !important;
+                color: {pal['text']} !important;
+            }}
+            [role="listbox"] {{
+                border: 1px solid {pal['border']} !important;
                 border-radius: 10px !important;
             }}
             [role="option"] {{
@@ -294,7 +340,9 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 color: {pal['text']} !important;
             }}
             [role="option"]:hover,
-            [role="option"][aria-selected="true"] {{
+            [role="option"]:hover *,
+            [role="option"][aria-selected="true"],
+            [role="option"][aria-selected="true"] * {{
                 background-color: {pal['option_hover']} !important;
                 color: {pal['text']} !important;
             }}
@@ -322,27 +370,28 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 height: 34px;
                 border-radius: 50%;
                 object-fit: cover;
-                border: 2px solid #5B8DEF;
+                border: 2px solid {pal['accent']};
                 flex-shrink: 0;
             }}
             .profile-avatar-fallback {{
                 width: 34px;
                 height: 34px;
                 border-radius: 50%;
-                background: linear-gradient(135deg, #5B8DEF, #7C9CF5);
-                color: #FFFFFF;
+                background: #0D9488;
+                color: #FFFFFF !important;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
                 font-size: 14px;
-                font-weight: 700;
+                font-weight: 800;
                 flex-shrink: 0;
             }}
 
-            /* Pastel Clinical Status Banners */
+            /* Botanical Emerald Verdict & Status Banners */
             .verdict-active {{
                 background-color: {pal['verdict_active_bg']};
                 border: 1px solid {pal['verdict_active_border']};
+                border-left: 5px solid {pal['accent']};
                 border-radius: 12px;
                 padding: 14px 18px;
                 margin-bottom: 12px;
@@ -351,6 +400,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             .verdict-inactive {{
                 background-color: {pal['verdict_inactive_bg']};
                 border: 1px solid {pal['verdict_inactive_border']};
+                border-left: 5px solid #EF4444;
                 border-radius: 12px;
                 padding: 14px 18px;
                 margin-bottom: 12px;
@@ -391,7 +441,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 }}
             }}
 
-            /* Streamlit Native Alerts Styled with Pastel Clinical Palette */
+            /* Streamlit Native Alerts */
             div[data-testid="stAlert"]:has([data-testid="stNotificationContentSuccess"]),
             div[data-testid="stAlert"]:has([data-testid="stNotificationContentInfo"]) {{
                 background-color: {pal['verified_bg']} !important;
@@ -400,8 +450,8 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 color: {pal['verified_text']} !important;
                 box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
             }}
-            div[data-testid="stAlert"]:has([data-testid="stNotificationContentSuccess"]) p,
-            div[data-testid="stAlert"]:has([data-testid="stNotificationContentInfo"]) p {{
+            div[data-testid="stAlert"]:has([data-testid="stNotificationContentSuccess"]) *,
+            div[data-testid="stAlert"]:has([data-testid="stNotificationContentInfo"]) * {{
                 color: {pal['verified_text']} !important;
             }}
             div[data-testid="stAlert"]:has([data-testid="stNotificationContentWarning"]) {{
@@ -411,7 +461,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 color: {pal['warn_text']} !important;
                 box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
             }}
-            div[data-testid="stAlert"]:has([data-testid="stNotificationContentWarning"]) p {{
+            div[data-testid="stAlert"]:has([data-testid="stNotificationContentWarning"]) * {{
                 color: {pal['warn_text']} !important;
             }}
             div[data-testid="stAlert"]:has([data-testid="stNotificationContentError"]) {{
@@ -420,7 +470,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 border-radius: 12px !important;
                 color: {pal['verdict_inactive_text']} !important;
             }}
-            div[data-testid="stAlert"]:has([data-testid="stNotificationContentError"]) p {{
+            div[data-testid="stAlert"]:has([data-testid="stNotificationContentError"]) * {{
                 color: {pal['verdict_inactive_text']} !important;
             }}
 
@@ -436,18 +486,18 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 width: 38px;
                 height: 38px;
                 border-radius: 10px;
-                background: linear-gradient(135deg, #5B8DEF 0%, #7C9CF5 100%);
+                background: linear-gradient(135deg, #0D9488 0%, #14B8A6 100%);
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                box-shadow: 0 4px 12px rgba(91, 141, 239, 0.28);
+                box-shadow: 0 4px 12px rgba(13, 148, 136, 0.28);
                 flex-shrink: 0;
             }}
             .auth-brand-title {{
                 font-size: 21px;
                 font-weight: 700;
                 letter-spacing: -0.02em;
-                color: {pal['text']};
+                color: {pal['text']} !important;
                 margin: 0;
             }}
             .st-key-auth_card_box {{
@@ -462,14 +512,14 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             .auth-card-heading {{
                 font-size: 20px;
                 font-weight: 700;
-                color: {pal['text']};
+                color: {pal['text']} !important;
                 text-align: center;
                 margin: 0 0 8px 0;
                 letter-spacing: -0.01em;
             }}
             .auth-card-subtitle {{
                 font-size: 13.5px;
-                color: {pal['muted']};
+                color: {pal['muted']} !important;
                 text-align: center;
                 margin: 0 0 22px 0;
                 line-height: 1.45;
@@ -488,9 +538,12 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04) !important;
                 transition: background-color 0.15s ease, border-color 0.15s ease !important;
             }}
+            .st-key-btn_google_login button * {{
+                color: {pal['text']} !important;
+            }}
             .st-key-btn_google_login button:hover {{
                 background-color: {pal['option_hover']} !important;
-                border-color: #5B8DEF !important;
+                border-color: {pal['accent']} !important;
             }}
             .st-key-btn_google_login button::before {{
                 content: "";
@@ -506,7 +559,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             }}
             .auth-card-footer {{
                 font-size: 11.5px;
-                color: {pal['muted']};
+                color: {pal['muted']} !important;
                 text-align: center;
                 margin: 18px 0 0 0;
                 line-height: 1.4;
@@ -514,7 +567,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
             .kpi-card {{
                 background: {pal['surface']};
                 border: 1px solid {pal['border']};
-                border-left: 4px solid #5B8DEF;
+                border-left: 4px solid {pal['accent']};
                 border-radius: 12px;
                 padding: 14px 16px;
                 box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
@@ -547,6 +600,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 border-radius: 10px 10px 0 0 !important;
                 background-color: transparent !important;
             }}
+            [data-testid="stTab"] *,
             [data-testid="stTab"] p {{
                 color: inherit !important;
             }}
@@ -569,20 +623,32 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 border: 1px solid {pal['border']} !important;
                 color: {pal['text']} !important;
             }}
+            .stButton > button:not([kind="primary"]) * {{
+                color: {pal['text']} !important;
+            }}
             .stButton > button:not([kind="primary"]):hover {{
                 background-color: {pal['option_hover']} !important;
-                border-color: #5B8DEF !important;
+                border-color: {pal['accent']} !important;
             }}
-            .stButton > button[kind="primary"],
-            .stDownloadButton > button {{
-                background-color: #5B8DEF !important;
-                border: 1px solid #5B8DEF !important;
+
+            /* Crisp Pure White Text on Primary Action & Export Download Buttons */
+            [data-testid="baseButton-primary"],
+            [data-testid="baseButton-primary"] *,
+            button[kind="primary"],
+            button[kind="primary"] *,
+            button[kind="primary"] [data-testid="stMarkdownContainer"] p,
+            [data-testid="stDownloadButton"] button,
+            [data-testid="stDownloadButton"] button *,
+            [data-testid="stDownloadButton"] button [data-testid="stMarkdownContainer"] p {{
+                background-color: #0D9488 !important;
+                border-color: #0D9488 !important;
                 color: #FFFFFF !important;
             }}
-            .stButton > button[kind="primary"]:hover,
-            .stDownloadButton > button:hover {{
-                background-color: #467AE0 !important;
-                border-color: #467AE0 !important;
+            [data-testid="baseButton-primary"]:hover,
+            button[kind="primary"]:hover,
+            [data-testid="stDownloadButton"] button:hover {{
+                background-color: #0F766E !important;
+                border-color: #0F766E !important;
                 color: #FFFFFF !important;
             }}
             .stButton > button:disabled,
@@ -594,6 +660,7 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 display: none !important;
             }}
 
+            /* Unclipped Full-Visibility Diagnostic Metrics */
             [data-testid="stMetric"] {{
                 background-color: {pal['surface']} !important;
                 border: 1px solid {pal['border']} !important;
@@ -602,10 +669,17 @@ def apply_theme_css(theme: str) -> Dict[str, str]:
                 box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
             }}
             [data-testid="stMetricLabel"],
-            [data-testid="stMetricLabel"] p,
+            [data-testid="stMetricLabel"] * {{
+                color: {pal['muted']} !important;
+            }}
             [data-testid="stMetricValue"],
-            [data-testid="stMetricValue"] div {{
+            [data-testid="stMetricValue"] > div {{
                 color: {pal['text']} !important;
+                overflow: visible !important;
+                text-overflow: unset !important;
+                white-space: normal !important;
+                font-size: 1.35rem !important;
+                line-height: 1.3 !important;
             }}
             [data-testid="stExpander"] {{
                 background-color: {pal['surface']} !important;
@@ -793,44 +867,48 @@ if avatar_url:
 else:
     avatar_html = f'<span class="profile-avatar-fallback">{initial_char}</span>'
 
-nav_left, nav_right = st.columns([11, 1], vertical_alignment="center")
+nav_left, nav_right = st.columns([10.5, 1.5], vertical_alignment="center")
 with nav_left:
     st.markdown('<div class="top-avatar-anchor" style="height:1px;"></div>', unsafe_allow_html=True)
 
 with nav_right:
-    with st.popover(initial_char, key="user_avatar_popover", help=f"{auth_user['name']} ({auth_user['email']})"):
-        st.markdown(
-            f"""
-            <div class="popover-user-header">
-                {avatar_html}
-                <div>
-                    <div class="popover-user-name">{safe_user_name}</div>
-                    <div class="popover-user-email">{safe_user_email}</div>
+    col_theme, col_avatar = st.columns([1, 1], gap="small")
+    with col_theme:
+        theme_icon = "🌙" if st.session_state["theme"] == "light" else "☀️"
+        theme_help = "Switch to Dark Mode" if st.session_state["theme"] == "light" else "Switch to Light Mode"
+        if st.button(theme_icon, key="btn_theme_toggle", help=theme_help):
+            st.session_state["theme"] = "dark" if st.session_state["theme"] == "light" else "light"
+            st.rerun()
+
+    with col_avatar:
+        with st.popover(initial_char, key="user_avatar_popover", help=f"{auth_user['name']} ({auth_user['email']})"):
+            st.markdown(
+                f"""
+                <div class="popover-user-header">
+                    {avatar_html}
+                    <div>
+                        <div class="popover-user-name">{safe_user_name}</div>
+                        <div class="popover-user-email">{safe_user_email}</div>
+                    </div>
                 </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        st.markdown("---")
-        analytics_label = "Back to Screening Workstation" if st.session_state["show_analytics"] else "My Analytics Dashboard"
-        if st.button(analytics_label, key="btn_analytics_toggle", use_container_width=True):
-            st.session_state["show_analytics"] = not st.session_state["show_analytics"]
-            st.rerun()
-
-        theme_label = "Switch to Light Theme" if st.session_state["theme"] == "dark" else "Switch to Dark Theme"
-        if st.button(theme_label, key="btn_theme_toggle", use_container_width=True):
-            st.session_state["theme"] = "light" if st.session_state["theme"] == "dark" else "dark"
-            st.rerun()
-
-        if st.button("Sign Out", key="btn_sign_out", use_container_width=True):
-            st.session_state["local_auth_user"] = None
-            st.session_state["_db_synced_user"] = None
-            st.session_state["current_result"] = None
-            st.session_state["show_analytics"] = False
-            if auth_user.get("provider") == "google":
-                st.logout()
-            else:
+                """,
+                unsafe_allow_html=True,
+            )
+            st.markdown("---")
+            analytics_label = "Back to Screening Workstation" if st.session_state["show_analytics"] else "My Analytics Dashboard"
+            if st.button(analytics_label, key="btn_analytics_toggle", use_container_width=True):
+                st.session_state["show_analytics"] = not st.session_state["show_analytics"]
                 st.rerun()
+
+            if st.button("Sign Out", key="btn_sign_out", use_container_width=True):
+                st.session_state["local_auth_user"] = None
+                st.session_state["_db_synced_user"] = None
+                st.session_state["current_result"] = None
+                st.session_state["show_analytics"] = False
+                if auth_user.get("provider") == "google":
+                    st.logout()
+                else:
+                    st.rerun()
 
 st.markdown(
     """
@@ -1087,7 +1165,7 @@ with col_model:
 
 col_btn, _ = st.columns([1.2, 3.8])
 with col_btn:
-    run_screening = st.button("Screen Compound for Cancer Activity", type="primary", use_container_width=True)
+    run_screening = st.button("Screen compound", type="primary", use_container_width=True)
 
 
 # ----------------- Screening Execution Logic ----------------- #
@@ -1125,7 +1203,7 @@ if run_screening:
             else:
                 st.error(verification_msg)
         else:
-            with st.spinner("Extracting 697-D hybrid features & evaluating model inference..."):
+            with st.spinner("Evaluating..."):
                 props = get_molecular_properties(mol_obj)
                 fp = generate_morgan_fingerprint(mol_obj)
                 fp_summary = compute_fingerprint_activation_summary(mol_obj, fp)
@@ -1230,10 +1308,7 @@ cur = st.session_state.get("current_result")
 # -------------------------------------------------------------------------
 with tab1:
     if cur is None:
-        st.info(
-            "Select an example compound from the dropdown above or enter a custom SMILES string, "
-            "then click **Screen Compound for Cancer Activity** to view bioactivity predictions."
-        )
+        st.info("Select/enter the compound")
     else:
         st.success(cur["verification_msg"])
 
@@ -1453,20 +1528,22 @@ with tab1:
 # -------------------------------------------------------------------------
 with tab2:
     if cur is None:
-        st.info("Screen a molecule to inspect its 2048-bit Morgan circular fingerprint activation, structural descriptors, and report exports.")
+        st.info("Select/enter the compound")
     else:
         st.markdown(f"##### Structural & Feature Space Diagnostics: **{cur['name']}**")
         st.caption("Detailed breakdown of circular topological substructures (Morgan radius=2) and ring architecture.")
 
         p = cur["props"]
-        m1, m2, m3, m4, m5, m6 = st.columns(6)
-        m1.metric("Molecular Weight", f"{p['molecular_weight']} g/mol")
-        m2.metric("AlogP (Lipophilicity)", f"{p['alogp']}")
-        m3.metric("Polar Area (TPSA)", f"{p['polar_surface_area']} Å²")
-        m4.metric("Rotatable Bonds", f"{p['rotatable_bonds']}")
-        m5.metric("HBD | HBA", f"{p['hbd']} HBD | {p['hba']} HBA")
         oral_status = "Orally Compliant" if p["is_druglike"] else "Not Orally Compliant"
-        m6.metric("Lipinski Ro5", f"{p['ro5_violations']}/4 — {oral_status}")
+        r1_c1, r1_c2, r1_c3 = st.columns(3)
+        r1_c1.metric("Molecular Weight", f"{p['molecular_weight']:.2f} Da")
+        r1_c2.metric("AlogP (Lipophilicity)", f"{p['alogp']:.2f}")
+        r1_c3.metric("Polar Area (TPSA)", f"{p['polar_surface_area']:.2f} Å²")
+
+        r2_c1, r2_c2, r2_c3 = st.columns(3)
+        r2_c1.metric("Rotatable Bonds", f"{p['rotatable_bonds']}")
+        r2_c2.metric("HBD / HBA", f"{p['hbd']} HBD / {p['hba']} HBA")
+        r2_c3.metric("Lipinski Ro5", f"{p['ro5_violations']}/4 Violations — {oral_status}")
         st.caption("One Rule of Five violation is permitted for the app's oral-compliance classification; LogP > 5 counts as one.")
 
         st.markdown("---")
@@ -1481,7 +1558,7 @@ with tab2:
                         labels=["Active Bits (1s)", "Inactive Bits (0s)"],
                         values=[fps["active_bits"], fps["inactive_bits"]],
                         hole=0.55,
-                        marker=dict(colors=["#5B8DEF", "#2E374A" if st.session_state["theme"] == "dark" else "#E2E8F0"]),
+                        marker=dict(colors=["#0D9488", "#2A3836" if st.session_state["theme"] == "dark" else "#E2E8F0"]),
                         textinfo="label+value",
                         hoverinfo="label+value+percent",
                     )
@@ -1503,9 +1580,9 @@ with tab2:
                 paper_bgcolor=pal["paper_bg"],
                 plot_bgcolor=pal["plot_bg"],
                 font=dict(family="Inter, sans-serif", color=pal["text"]),
-                height=340,
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(size=10)),
-                margin=dict(t=50, b=20, l=20, r=20),
+                height=360,
+                legend=dict(orientation="h", yanchor="top", y=-0.08, xanchor="center", x=0.5, font=dict(size=10)),
+                margin=dict(t=60, b=45, l=20, r=20),
             )
             st.plotly_chart(fig_fp, use_container_width=True)
 
@@ -1531,7 +1608,7 @@ with tab2:
                 x=ring_categories,
                 y=ring_counts,
                 color=ring_categories,
-                color_discrete_sequence=["#5B8DEF", "#34D399", "#60A5FA", "#FBBF24", "#A78BFA", "#F472B6"],
+                color_discrete_sequence=["#0D9488", "#34D399", "#2DD4BF", "#FBBF24", "#5B8DEF", "#F472B6"],
                 text=ring_counts,
                 labels={"x": "Ring Architecture", "y": "Count"},
                 title=f"Ring Architecture ({fps['aromatic_proportion'] * 100:.1f}% Aromatic Heavy Atoms)",
@@ -1540,12 +1617,13 @@ with tab2:
             fig_rings.update_layout(
                 template=pal["plotly_template"],
                 yaxis=dict(range=[0, max(ring_counts + [3]) + 1.2], title="Count"),
-                showlegend=False,
+                showlegend=True,
+                legend=dict(orientation="h", yanchor="top", y=-0.22, xanchor="center", x=0.5, title_text="", font=dict(size=9.5)),
                 paper_bgcolor=pal["paper_bg"],
                 plot_bgcolor=pal["plot_bg"],
                 font=dict(family="Inter, sans-serif", color=pal["text"]),
-                height=340,
-                margin=dict(t=50, b=20, l=30, r=20),
+                height=360,
+                margin=dict(t=60, b=70, l=30, r=20),
             )
             st.plotly_chart(fig_rings, use_container_width=True)
 
