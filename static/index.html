@@ -590,10 +590,38 @@
       background: rgba(0, 0, 0, 0.25);
     }
 
+    .verified-banner {
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-left: 5px solid var(--accent);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .verified-banner strong {
+      color: var(--text-primary);
+    }
+
+    .three-col {
+      display: grid;
+      grid-template-columns: 1.1fr 1.2fr 1.2fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
     .two-col {
       display: grid;
-      grid-template-columns: 1fr 1.15fr;
-      gap: 18px;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
       margin-bottom: 18px;
     }
 
@@ -605,7 +633,7 @@
     }
 
     .svg-box {
-      background: var(--bg-input);
+      background: #FFFFFF;
       border: 1px solid var(--border-color);
       border-radius: 12px;
       padding: 12px;
@@ -621,10 +649,6 @@
       max-width: 100%;
       height: auto;
       display: block;
-    }
-
-    html[data-theme="dark"] .svg-box svg {
-      filter: invert(0.91) hue-rotate(180deg);
     }
 
     .smiles-pill {
@@ -720,12 +744,86 @@
     }
 
     .export-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 12px;
-      padding-top: 6px;
+      display: block;
+      margin-top: 6px;
+    }
+
+    .full-width-btn {
+      width: 100%;
+      height: 44px;
+      color: #FFFFFF;
+    }
+
+    .qsvm-details {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .qsvm-details summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--text-primary);
+      list-style-position: inside;
+    }
+
+    .qsvm-details-body {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-color);
+      font-size: 0.87rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .qsvm-code-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      color: var(--text-primary);
+      overflow-x: auto;
+    }
+
+    .section-header-block {
+      margin-bottom: 14px;
+    }
+
+    .section-header-block h2 {
+      margin: 0 0 4px 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .section-header-block p {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    .breakdown-pill {
+      display: inline-block;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .breakdown-pill.active {
+      background-color: #10B981;
+    }
+
+    .breakdown-pill.inactive {
+      background-color: #EF4444;
     }
 
     /* ---------------- Analytics View ---------------- */
@@ -838,7 +936,7 @@
       .input-grid {
         grid-template-columns: 1fr 1fr;
       }
-      .two-col, .diag-grid, .kpi-grid-4 {
+      .three-col, .two-col, .diag-grid, .kpi-grid-4 {
         grid-template-columns: 1fr;
       }
       .props-mini-grid {
@@ -980,9 +1078,14 @@
 
         <!-- TAB 1: VERDICT & DRUG-LIKENESS -->
         <div id="tab-verdict">
+          <div id="verified-molecule-banner" class="verified-banner">
+            <span id="verified-molecule-text">Verified Molecule</span>
+            <span id="verified-source-text" style="font-size: 0.8rem; opacity: 0.9;"></span>
+          </div>
+
           <div id="verdict-banner" class="verdict-banner active">
             <div class="verdict-main">
-              <span id="verdict-tag" class="verdict-tag">CONSENSUS BIOACTIVITY PREDICTION</span>
+              <span id="verdict-tag" class="verdict-tag">OVERALL RESULT — CONSENSUS BIOACTIVITY PREDICTION</span>
               <span id="verdict-headline" class="verdict-headline"></span>
             </div>
             <div class="verdict-badges">
@@ -992,40 +1095,71 @@
             </div>
           </div>
 
-          <div class="two-col">
+          <div class="three-col">
             <div class="card">
-              <h2 class="card-title">2D Chemical Structure &amp; Registry</h2>
+              <h2 class="card-title">2D Molecular Structure</h2>
               <div id="structure-svg-box" class="svg-box"></div>
               <div id="canonical-smiles-pill" class="smiles-pill"></div>
               <div id="external-intel-box" class="intel-box"></div>
             </div>
 
             <div class="card">
-              <h2 class="card-title">Oral Drug-Likeness Radar (Lipinski &amp; Veber)</h2>
+              <h2 class="card-title">Model Confidence Comparison</h2>
+              <div id="model-confidence-chart" class="chart-box"></div>
+            </div>
+
+            <div class="card">
+              <h2 class="card-title">Oral Drug-Likeness Radar</h2>
               <div id="radar-chart" class="chart-box"></div>
-              <div id="props-mini-grid" class="props-mini-grid"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Per-Model Decision &amp; Latency Breakdown</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Model</th>
+                    <th>Predicted Class</th>
+                    <th>Active Conf.</th>
+                    <th>Decision Margin</th>
+                    <th>Latency</th>
+                  </tr>
+                </thead>
+                <tbody id="model-breakdown-body"></tbody>
+              </table>
             </div>
           </div>
         </div>
 
         <!-- TAB 2: MOLECULAR & KERNEL DIAGNOSTICS -->
         <div id="tab-diagnostics" class="hidden">
+          <div class="section-header-block">
+            <h2 id="diag-section-title">Structural &amp; Feature Space Diagnostics</h2>
+            <p id="diag-section-subtitle">2048-bit Morgan Fingerprint Activation, Ring Topology, Physicochemical Descriptors &amp; Quantum Kernel Statevector Diagnostics</p>
+          </div>
+
           <div id="diag-grid" class="diag-grid"></div>
 
           <div class="two-col">
             <div class="card">
-              <h2 class="card-title">Model Probability &amp; CV Benchmark Comparison</h2>
-              <div id="model-prob-chart" class="chart-box"></div>
+              <h2 class="card-title">Morgan Fingerprint Bit Activation</h2>
+              <div id="fp-donut-chart" class="chart-box"></div>
             </div>
             <div class="card">
-              <h2 class="card-title">Morgan Fingerprint (2048-bit) Feature Activation</h2>
-              <div id="fp-chart" class="chart-box"></div>
+              <h2 class="card-title">Ring Architecture</h2>
+              <div id="ring-arch-chart" class="chart-box"></div>
             </div>
           </div>
 
+          <details class="qsvm-details">
+            <summary>Quantum Kernel Hilbert Space Formulation (PennyLane Statevector Diagnostics)</summary>
+            <div id="qsvm-details-body" class="qsvm-details-body"></div>
+          </details>
+
           <div class="export-bar">
-            <button id="export-csv-btn" class="secondary-btn" type="button">📄 Export CSV</button>
-            <button id="export-pdf-btn" class="primary-btn" type="button">📑 Export PDF Report</button>
+            <button id="export-pdf-btn" class="primary-btn full-width-btn" type="button">📑 Export PDF Report</button>
           </div>
         </div>
       </section>
@@ -1034,8 +1168,9 @@
     <!-- -------- RESEARCHER ANALYTICS VIEW -------- -->
     <main id="analytics-main" class="hidden">
       <div class="analytics-header">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <button id="back-workstation-btn" class="secondary-btn" type="button">← Back to Screening</button>
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <button id="back-workstation-btn" class="secondary-btn" type="button">← Back to Workstation</button>
+          <button id="history-export-csv-btn" class="primary-btn" style="color: #FFFFFF;" type="button">📄 Export CSV</button>
           <h2 style="margin: 0; font-size: 1.3rem;">My Analytics Dashboard</h2>
         </div>
         <div class="tf-group">
@@ -1060,10 +1195,7 @@
       </div>
 
       <div class="card">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-          <h2 class="card-title" style="margin: 0;">Screening History Log</h2>
-          <button id="history-export-csv-btn" class="secondary-btn" type="button">📄 Download CSV</button>
-        </div>
+        <h2 class="card-title">Screening History Log</h2>
         <div class="table-wrap">
           <table>
             <thead>
@@ -1294,20 +1426,25 @@
       $("tab-diagnostics").classList.toggle("hidden", tabName !== "diagnostics");
 
       if (window.Plotly) {
-        if (tabName === "verdict" && $("radar-chart").data) {
-          Plotly.Plots.resize($("radar-chart"));
+        if (tabName === "verdict") {
+          if ($("model-confidence-chart").data) Plotly.Plots.resize($("model-confidence-chart"));
+          if ($("radar-chart").data) Plotly.Plots.resize($("radar-chart"));
         } else if (tabName === "diagnostics") {
-          if ($("model-prob-chart").data) Plotly.Plots.resize($("model-prob-chart"));
-          if ($("fp-chart").data) Plotly.Plots.resize($("fp-chart"));
+          if ($("fp-donut-chart").data) Plotly.Plots.resize($("fp-donut-chart"));
+          if ($("ring-arch-chart").data) Plotly.Plots.resize($("ring-arch-chart"));
         }
       }
     }
 
     function renderResults(data) {
+      // Verified Molecule Banner & OVERALL RESULT Banner
+      $("verified-molecule-text").innerHTML = `✅ <strong>Verified Molecule:</strong> ${escapeHtml(data.compound_name)}`;
+      $("verified-source-text").textContent = data.verification || "RDKit Canonical Validated";
+
       const isActive = data.consensus === "Active";
       const banner = $("verdict-banner");
       banner.className = `verdict-banner ${isActive ? "active" : "inactive"}`;
-      $("verdict-headline").textContent = `${data.compound_name} — ${data.overall_cancer_activity_result}`;
+      $("verdict-headline").textContent = `OVERALL RESULT: ${data.overall_cancer_activity_result}`;
       $("badge-votes").textContent = `Consensus: ${data.active_votes}/${data.total_models} Models`;
       $("badge-confidence").textContent = `Confidence: ${Number(data.consensus_confidence || 0).toFixed(1)}%`;
       const domainLabel = data.in_domain
@@ -1316,7 +1453,7 @@
       $("badge-domain").textContent = domainLabel;
 
       // 2D Structure SVG & SMILES
-      $("structure-svg-box").innerHTML = data.structure_svg || "<p>Structure unavailable</p>";
+      $("structure-svg-box").innerHTML = data.structure_svg || "<p style='color:#0F172A;'>Structure unavailable</p>";
       $("canonical-smiles-pill").textContent = `Canonical SMILES: ${data.canonical_smiles}`;
 
       const intel = data.external_intel || {};
@@ -1331,70 +1468,79 @@
         ? intelParts.join(" &bull; ")
         : `<strong>Status:</strong> ${escapeHtml(intel.source_status || data.verification || "RDKit Canonical Validated")}`;
 
-      // Properties Mini Grid
-      const p = data.properties || {};
-      const miniItems = [
-        ["Mol Weight", `${Number(p.molecular_weight || 0).toFixed(1)} g/mol`],
-        ["AlogP", Number(p.alogp || 0).toFixed(2)],
-        ["TPSA", `${Number(p.polar_surface_area || 0).toFixed(1)} Å²`],
-        ["QED Score", Number(p.qed || 0).toFixed(3)],
-        ["H-Donors", p.hbd ?? 0],
-        ["H-Acceptors", p.hba ?? 0],
-        ["Rot. Bonds", p.rotatable_bonds ?? 0],
-        ["Lipinski Ro5", p.is_druglike ? "Compliant" : `${p.ro5_violations} Violations`],
-      ];
-      $("props-mini-grid").innerHTML = miniItems.map(([lbl, val]) => `
-        <div class="mini-stat">
-          <div class="mini-stat-label">${escapeHtml(lbl)}</div>
-          <div class="mini-stat-val">${escapeHtml(val)}</div>
-        </div>
-      `).join("");
-
-      // Diagnostics 2x3 Grid
+      // Per-Model Decision & Latency Breakdown Table (Tab 1 bottom)
       const preds = data.predictions || {};
-      const svm = preds.svm || {};
-      const rf = preds.rf || {};
-      const qsvm = preds.qsvm || {};
+      const orderedKeys = ["svm", "rf", "qsvm"].filter((k) => preds[k]);
+      $("model-breakdown-body").innerHTML = orderedKeys.map((k) => {
+        const m = preds[k];
+        const mActive = m.prediction === "Active";
+        const confPct = `${(Number(m.p_active || 0) * 100).toFixed(1)}%`;
+        return `
+          <tr>
+            <td><strong>${escapeHtml(m.model_name || m.short_name || k.toUpperCase())}</strong></td>
+            <td><span class="breakdown-pill ${mActive ? "active" : "inactive"}">${escapeHtml(m.prediction || "")}</span></td>
+            <td>${escapeHtml(confPct)}</td>
+            <td>${escapeHtml(m.decision_margin)}</td>
+            <td>${escapeHtml(m.inference_time_ms)} ms</td>
+          </tr>
+        `;
+      }).join("");
+
+      // Section 2 Header & 6-Metric Grid (2 rows x 3 columns, zero truncation)
+      $("diag-section-title").textContent = `Structural & Feature Space Diagnostics: ${data.compound_name}`;
+      const p = data.properties || {};
       const fpSum = data.fingerprint_summary || {};
+      const qsvm = preds.qsvm || {};
       const diagCards = [
         {
-          label: "Classical SVM",
-          val: svm.prediction ? `${svm.prediction} (${(svm.confidence * 100).toFixed(1)}%)` : "Skipped",
-          sub: svm.prediction ? `P(Active): ${(svm.p_active * 100).toFixed(1)}% &bull; Margin: ${svm.decision_margin} &bull; ${svm.inference_time_ms} ms` : "Not selected",
+          label: "Molecular Weight",
+          val: `${Number(p.molecular_weight || 0).toFixed(2)} g/mol`,
+          sub: "Lipinski threshold: ≤ 500.00 g/mol",
         },
         {
-          label: "Random Forest",
-          val: rf.prediction ? `${rf.prediction} (${(rf.confidence * 100).toFixed(1)}%)` : "Skipped",
-          sub: rf.prediction ? `P(Active): ${(rf.p_active * 100).toFixed(1)}% &bull; Margin: ${rf.decision_margin} &bull; ${rf.inference_time_ms} ms` : "Not selected",
+          label: "AlogP (Lipophilicity)",
+          val: `${Number(p.alogp || 0).toFixed(2)}`,
+          sub: "Lipinski threshold: ≤ 5.00",
         },
         {
-          label: "Quantum SVM (6-Qubit ZZ)",
-          val: qsvm.prediction ? `${qsvm.prediction} (${(qsvm.confidence * 100).toFixed(1)}%)` : "Skipped",
-          sub: qsvm.prediction ? `P(Active): ${(qsvm.p_active * 100).toFixed(1)}% &bull; Fidelity: ${qsvm.quantum_kernel_fidelity ?? "N/A"} &bull; ${qsvm.inference_time_ms} ms` : "Not selected",
+          label: "Polar Area (TPSA)",
+          val: `${Number(p.polar_surface_area || 0).toFixed(2)} Å²`,
+          sub: "Veber oral permeability limit: ≤ 140.00 Å²",
         },
         {
-          label: "Ensemble Consensus",
-          val: `${data.consensus} (${Number(data.consensus_confidence || 0).toFixed(1)}%)`,
-          sub: `${data.active_votes} of ${data.total_models} classifiers vote Active`,
+          label: "Rotatable Bonds",
+          val: `${p.rotatable_bonds ?? 0} bonds`,
+          sub: "Veber conformational limit: ≤ 10 bonds",
         },
         {
-          label: "Applicability Domain",
-          val: data.in_domain ? "Within Training Domain" : "Outside Training Domain",
-          sub: `Max Tanimoto Similarity: ${Number(data.max_similarity || 0).toFixed(3)} (threshold 0.350)`,
+          label: "H-Bond Donors / Acceptors",
+          val: `${p.hbd ?? 0} HBD / ${p.hba ?? 0} HBA`,
+          sub: "Lipinski limits: ≤ 5 HBD / ≤ 10 HBA",
         },
         {
-          label: "Morgan Fingerprint (2048-bit)",
-          val: `${fpSum.active_bits ?? fpSum.on_bits ?? 0} Active Bits`,
-          sub: `Density: ${Number(fpSum.bit_density_pct ?? fpSum.density_pct ?? 0).toFixed(2)}% &bull; Radius 2`,
+          label: "Lipinski Ro5",
+          val: p.is_druglike ? "Compliant (0 Violations)" : `${p.ro5_violations} Violations`,
+          sub: `QED Drug-Likeness: ${Number(p.qed || 0).toFixed(3)}`,
         },
       ];
       $("diag-grid").innerHTML = diagCards.map((c) => `
         <div class="diag-card">
           <div class="diag-label">${escapeHtml(c.label)}</div>
           <div class="diag-value">${escapeHtml(c.val)}</div>
-          <div class="diag-sub">${c.sub}</div>
+          <div class="diag-sub">${escapeHtml(c.sub)}</div>
         </div>
       `).join("");
+
+      // Collapsible QSVM Statevector Diagnostics Panel
+      const qsvmProbText = qsvm.prediction
+        ? `${qsvm.prediction} — P(Active): ${(Number(qsvm.p_active || 0) * 100).toFixed(1)}%, Decision Margin: ${qsvm.decision_margin}, Fidelity: ${qsvm.quantum_kernel_fidelity ?? "Exact Statevector"}, Latency: ${qsvm.inference_time_ms} ms`
+        : "Quantum SVM was not included in this single-model inference selection.";
+      $("qsvm-details-body").innerHTML = `
+        <div><strong>Circuit Architecture:</strong> 6-Qubit <code>ZZFeatureMap</code> (reps = 2, linear entanglement) simulated over exact 64-D Hilbert statevector space (<code>2⁶ = 64</code> basis states) via PennyLane <code>default.qubit</code>.</div>
+        <div style="margin-top: 6px;"><strong>Run Telemetry (${escapeHtml(data.compound_name)}):</strong> ${escapeHtml(qsvmProbText)}</div>
+        <div style="margin-top: 6px;"><strong>Applicability Domain &amp; Fingerprint Context:</strong> Max training Tanimoto similarity = <code>${Number(data.max_similarity || 0).toFixed(3)}</code> (${data.in_domain ? "Within Domain ≥ 0.350" : "Out of Domain < 0.350"}); Morgan active bits = <code>${fpSum.active_bits ?? 0} / ${fpSum.total_bits ?? 2048}</code> (${Number(fpSum.bit_density_pct || 0).toFixed(2)}% density).</div>
+        <div class="qsvm-code-box">U_Φ(x) = [ exp(i · Σ φ_j(x) Z_j + i · Σ φ_{j,k}(x) Z_j Z_k) H^⊗6 ]² |0⟩^⊗6   |   K_Q(x_i, x_j) = |⟨Φ(x_i) | Φ(x_j)⟩|²</div>
+      `;
 
       renderScreeningCharts(data);
     }
@@ -1406,10 +1552,55 @@
         paper_bgcolor: "rgba(0,0,0,0)",
         plot_bgcolor: "rgba(0,0,0,0)",
         font: { family: "Inter, sans-serif", color: c.text, size: 12 },
-        margin: { t: 26, r: 28, b: 36, l: 42 },
+        margin: { t: 28, r: 24, b: 48, l: 44 },
       };
 
-      // 1. Radar Chart
+      // 1. Model Confidence Comparison (Tab 1 Middle: Active Prob #10B981 vs Inactive Prob #EF4444 + 50% Threshold)
+      const preds = data.predictions || {};
+      const keys = ["svm", "rf", "qsvm"].filter((k) => preds[k]);
+      const labels = keys.map((k) => preds[k].short_name || k.toUpperCase());
+      const pActiveVals = keys.map((k) => Number((Number(preds[k].p_active || 0) * 100).toFixed(1)));
+      const pInactiveVals = keys.map((k) => Number((Number(preds[k].p_inactive || 0) * 100).toFixed(1)));
+
+      Plotly.newPlot("model-confidence-chart", [
+        {
+          type: "bar",
+          name: "Active Prob.",
+          x: labels,
+          y: pActiveVals,
+          marker: { color: "#10B981" },
+          text: pActiveVals.map((v) => `${v}%`),
+          textposition: "outside",
+        },
+        {
+          type: "bar",
+          name: "Inactive Prob.",
+          x: labels,
+          y: pInactiveVals,
+          marker: { color: "#EF4444" },
+          text: pInactiveVals.map((v) => `${v}%`),
+          textposition: "outside",
+        },
+      ], {
+        ...baseLayout,
+        barmode: "group",
+        yaxis: { title: "Probability (%)", range: [0, 115], gridcolor: c.grid, zerolinecolor: c.grid },
+        xaxis: { gridcolor: c.grid },
+        shapes: [{
+          type: "line", x0: -0.5, x1: Math.max(0.5, labels.length - 0.5), y0: 50, y1: 50,
+          line: { color: c.muted, dash: "dash", width: 1.8 },
+        }],
+        annotations: labels.length ? [{
+          x: Math.max(0, labels.length - 0.55),
+          y: 53,
+          text: "50% Threshold",
+          showarrow: false,
+          font: { size: 10, color: c.muted },
+        }] : [],
+        legend: { orientation: "h", y: -0.20, x: 0.5, xanchor: "center", font: { color: c.text } },
+      }, { displayModeBar: false, responsive: true });
+
+      // 2. Oral Drug-Likeness Radar Chart (Tab 1 Right)
       const rData = data.radar_data || {};
       const rCats = rData.categories || ["MW", "LogP", "HBD", "HBA", "TPSA", "RotBonds"];
       const rVals = rData.normalized_values || [0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
@@ -1421,8 +1612,8 @@
           type: "scatterpolar",
           r: [...limitRing, limitRing[0]],
           theta: [...rCats, rCats[0]],
-          name: "Lipinski/Veber Limit (1.0)",
-          line: { color: c.threshold, dash: "dash", width: 2 },
+          name: "Oral Limit (1.0)",
+          line: { color: "#EF4444", dash: "dash", width: 2 },
           fill: "none",
         },
         {
@@ -1436,92 +1627,79 @@
         },
       ], {
         ...baseLayout,
-        margin: { t: 24, r: 44, b: 32, l: 44 },
+        margin: { t: 24, r: 44, b: 44, l: 44 },
         polar: {
           bgcolor: "rgba(0,0,0,0)",
           radialaxis: { visible: true, range: [0, maxVal], gridcolor: c.grid, tickfont: { color: c.muted, size: 10 } },
           angularaxis: { gridcolor: c.grid, tickfont: { color: c.text, size: 10 } },
         },
-        legend: { orientation: "h", y: -0.12, x: 0.5, xanchor: "center", font: { color: c.text } },
+        legend: { orientation: "h", y: -0.18, x: 0.5, xanchor: "center", font: { color: c.text } },
       }, { displayModeBar: false, responsive: true });
 
-      // 2. Model Probability Bar Chart
-      const preds = data.predictions || {};
-      const benchmarks = data.benchmarks || {};
-      const keys = ["svm", "rf", "qsvm"].filter((k) => preds[k]);
-      const labels = keys.map((k) => preds[k].short_name || k.toUpperCase());
-      const pActiveVals = keys.map((k) => Number((preds[k].p_active * 100).toFixed(1)));
-      const cvBenchVals = keys.map((k) => Number((((benchmarks[k] || {}).accuracy || 0) * 100).toFixed(1)));
-
-      Plotly.newPlot("model-prob-chart", [
-        {
-          type: "bar",
-          name: "P(Active) %",
-          x: labels,
-          y: pActiveVals,
-          marker: { color: pActiveVals.map((v) => v >= 50 ? c.barActive : c.barInactive) },
-          text: pActiveVals.map((v) => `${v}%`),
-          textposition: "outside",
-        },
-        {
-          type: "bar",
-          name: "5-Fold CV Acc %",
-          x: labels,
-          y: cvBenchVals,
-          marker: { color: c.muted, opacity: 0.45 },
-          text: cvBenchVals.map((v) => `${v}%`),
-          textposition: "outside",
-        },
-      ], {
-        ...baseLayout,
-        barmode: "group",
-        yaxis: { title: "Percentage (%)", range: [0, 114], gridcolor: c.grid, zerolinecolor: c.grid },
-        xaxis: { gridcolor: c.grid },
-        shapes: [{
-          type: "line", x0: -0.5, x1: Math.max(0.5, labels.length - 0.5), y0: 50, y1: 50,
-          line: { color: c.threshold, dash: "dot", width: 1.5 },
-        }],
-        legend: { orientation: "h", y: -0.18, x: 0.5, xanchor: "center" },
-      }, { displayModeBar: false, responsive: true });
-
-      // 3. Structural Ring & Fingerprint Architecture Chart
+      // 3. Morgan Fingerprint Bit Activation Donut (Tab 2 Left — legend below ring)
       const fpSum = data.fingerprint_summary || {};
-      const bx = [
+      const activeBits = Number(fpSum.active_bits ?? 0);
+      const inactiveBits = Number(fpSum.inactive_bits ?? Math.max(0, 2048 - activeBits));
+      const emptyBitColor = state.theme === "dark" ? "#334155" : "#CBD5E1";
+
+      Plotly.newPlot("fp-donut-chart", [{
+        type: "pie",
+        hole: 0.58,
+        labels: ["Active Bits (1)", "Inactive Bits (0)"],
+        values: [activeBits, inactiveBits],
+        marker: { colors: [c.accent, emptyBitColor] },
+        textinfo: "percent",
+        hoverinfo: "label+value+percent",
+        sort: false,
+      }], {
+        ...baseLayout,
+        margin: { t: 20, r: 20, b: 64, l: 20 },
+        legend: {
+          orientation: "h",
+          y: -0.16,
+          x: 0.5,
+          xanchor: "center",
+          yanchor: "top",
+          font: { color: c.text, size: 12 },
+        },
+      }, { displayModeBar: false, responsive: true });
+
+      // 4. Ring Architecture Bar Chart (Tab 2 Right)
+      const ringLabels = [
         "Total Rings",
         "Aromatic Rings",
-        "Heterocycles",
+        "Aliphatic Rings",
+        "Saturated Rings",
         "Carbocycles",
-        "Aromatic Atoms",
-        "Heavy Atoms"
+        "Heterocycles",
       ];
-      const by = [
+      const ringValues = [
         Number(fpSum.total_rings ?? 0),
         Number(fpSum.aromatic_rings ?? 0),
-        Number(fpSum.heterocyclic_rings ?? 0),
+        Number(fpSum.aliphatic_rings ?? 0),
+        Number(fpSum.saturated_rings ?? 0),
         Number(fpSum.carbocyclic_rings ?? 0),
-        Number(fpSum.aromatic_atoms ?? 0),
-        Number(fpSum.heavy_atoms ?? 0)
+        Number(fpSum.heterocyclic_rings ?? 0),
       ];
 
-      Plotly.newPlot("fp-chart", [{
+      Plotly.newPlot("ring-arch-chart", [{
         type: "bar",
-        x: bx,
-        y: by,
+        x: ringLabels,
+        y: ringValues,
         marker: { color: c.accent },
-        text: by,
+        text: ringValues,
         textposition: "outside",
       }], {
         ...baseLayout,
-        yaxis: { title: "Structural Count", gridcolor: c.grid, rangemode: "tozero" },
-        xaxis: { gridcolor: c.grid },
+        margin: { t: 24, r: 20, b: 64, l: 44 },
+        yaxis: { title: "Ring Count", gridcolor: c.grid, rangemode: "tozero", dtick: 1 },
+        xaxis: { gridcolor: c.grid, tickangle: -18 },
       }, { displayModeBar: false, responsive: true });
     }
 
     async function downloadReport(kind) {
       if (kind === "pdf" && !state.lastResult) return;
-      const btn = kind === "pdf"
-        ? $("export-pdf-btn")
-        : (state.currentView === "analytics" ? $("history-export-csv-btn") : $("export-csv-btn"));
+      const btn = kind === "pdf" ? $("export-pdf-btn") : $("history-export-csv-btn");
       const origText = btn ? btn.textContent : "";
       if (btn) {
         btn.disabled = true;
@@ -1712,7 +1890,6 @@
       });
 
       $("export-pdf-btn").addEventListener("click", () => downloadReport("pdf"));
-      $("export-csv-btn").addEventListener("click", () => downloadReport("csv"));
       $("history-export-csv-btn").addEventListener("click", () => downloadReport("csv"));
 
       $("nav-analytics-btn").addEventListener("click", () => openAnalyticsDashboard(state.timeframe));
