@@ -11,6 +11,7 @@ Provides high-performance RESTful endpoints for:
 import copy
 import csv
 import io
+import json
 import re
 import inspect
 from functools import lru_cache
@@ -32,6 +33,7 @@ from core.chemistry import (
     SAMPLE_MOLECULES
 )
 from core.database import (
+    format_ist_timestamp,
     get_cached_prediction,
     get_user_analytics,
     log_screening_result,
@@ -67,12 +69,16 @@ class PDFExportRequest(BaseModel):
     smiles: str
     compound_name: str
     model: str = "all"
+    report_timestamp: Optional[str] = None
+    client_timestamp: Optional[str] = None
 
 
 class ScreenRequest(BaseModel):
     smiles: str = Field(..., description="Molecular SMILES string")
     compound_name: str = Field("", description="Compound label or empty for Custom Candidate")
     model: str = Field("all", description="Model choice: 'svm', 'rf', 'qsvm', or 'all'")
+    client_timestamp: Optional[str] = None
+    record_history: bool = True
 
 
 class CSVExportRequest(BaseModel):
@@ -438,12 +444,13 @@ def screen_compound(req: ScreenRequest, request: Request):
 
     is_active = (payload["consensus"] == "Active")
     verdict_banner = "ACTIVE AGAINST CANCER" if is_active else "INACTIVE AGAINST CANCER"
+    actual_ts = format_ist_timestamp(req.client_timestamp)
 
     session_obj = request.scope.get("session") or {}
     session_user = session_obj.get("user") if isinstance(session_obj, dict) else None
-    if session_user and session_user.get("email"):
+    if session_user and session_user.get("email") and req.record_history:
         log_screening_result(
-            user_email=session_user["email"],
+            user_email=str(session_user["email"]).strip().lower(),
             compound_name=resolved_name,
             canonical_smiles=canonical_smi,
             verdict="ACTIVE" if is_active else "INACTIVE",
@@ -455,6 +462,8 @@ def screen_compound(req: ScreenRequest, request: Request):
             logp=props.get("alogp"),
             tpsa=props.get("polar_surface_area"),
             lipinski_compliant=bool(props.get("is_druglike", True)),
+            screened_at=actual_ts,
+            model_breakdown_json=json.dumps(predictions),
         )
 
     return {
@@ -479,7 +488,8 @@ def screen_compound(req: ScreenRequest, request: Request):
         "structure_2d_base64": payload["structure_2d_base64"],
         "benchmarks": payload["benchmarks"],
         "record_id": stored_record["compound_id"],
-        "timestamp": stored_record["timestamp"],
+        "timestamp": actual_ts,
+        "screened_at": actual_ts,
     }
 
 
@@ -546,7 +556,7 @@ def export_screening_csv_post(request: Request, req: Optional[CSVExportRequest] 
         buf = io.StringIO()
         fieldnames = [
             "compound_name", "canonical_smiles", "verdict", "consensus_confidence",
-            "svm_conf", "rf_conf", "qsvm_conf", "mw", "logp", "tpsa", "lipinski_compliant"
+            "svm_conf", "rf_conf", "qsvm_conf", "mw", "logp", "tpsa", "lipinski_compliant", "screened_at"
         ]
         writer = csv.DictWriter(buf, fieldnames=fieldnames)
         writer.writeheader()
@@ -562,6 +572,7 @@ def export_screening_csv_post(request: Request, req: Optional[CSVExportRequest] 
             "logp": props.get("alogp", ""),
             "tpsa": props.get("polar_surface_area", ""),
             "lipinski_compliant": bool(props.get("is_druglike", True)),
+            "screened_at": res.get("timestamp") or res.get("screened_at") or format_ist_timestamp(),
         })
         csv_str = buf.getvalue()
     else:
@@ -614,6 +625,10 @@ def export_screening_pdf(req: PDFExportRequest):
         p.kind == inspect.Parameter.VAR_KEYWORD for p in sig_params.values()
     ):
         pdf_kwargs["fp_summary"] = fp_summary
+    if "report_timestamp" in sig_params or any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in sig_params.values()
+    ):
+        pdf_kwargs["report_timestamp"] = req.report_timestamp or format_ist_timestamp(req.client_timestamp)
 
     pdf_bytes = generate_cancer_discovery_pdf(**pdf_kwargs)
 

@@ -4,6 +4,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from core.database import (
+    format_ist_timestamp,
     init_db,
     upsert_user,
     log_screening_result,
@@ -112,6 +113,27 @@ class TestDatabaseModule(unittest.TestCase):
         set_cached_prediction(smi, "all", payload, db_path=self.db_path)
         loaded = get_cached_prediction(smi, "all", db_path=self.db_path)
         self.assertEqual(loaded, payload)
+
+    def test_ist_timestamp_and_relogin_history_persistence(self):
+        ts_ist = format_ist_timestamp()
+        self.assertTrue(ts_ist.endswith("IST"))
+        upsert_user("persist@cec.edu", "Dr. Persist", db_path=self.db_path)
+        log_screening_result(
+            user_email="persist@cec.edu",
+            compound_name="Bexarotene",
+            canonical_smiles="CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C",
+            verdict="ACTIVE",
+            consensus_confidence=88.5,
+            model_breakdown_json='{"svm":{"prediction":"Active"}}',
+            screened_at=ts_ist,
+            db_path=self.db_path,
+        )
+        # Re-login / upsert must preserve existing screening logs and exact IST timestamp
+        upsert_user("PERSIST@cec.edu", "Dr. Persist Updated", db_path=self.db_path)
+        week_stats = get_user_analytics("persist@cec.edu", "week", db_path=self.db_path)
+        self.assertEqual(week_stats["total_screened"], 1)
+        self.assertEqual(week_stats["records"][0]["screened_at"], ts_ist)
+        self.assertEqual(week_stats["records"][0]["model_breakdown_json"], '{"svm":{"prediction":"Active"}}')
 
 
 if __name__ == "__main__":

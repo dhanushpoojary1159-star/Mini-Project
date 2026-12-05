@@ -10,8 +10,14 @@ Includes:
 
 import io
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Dict, Any, List, Optional
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:
+    ZoneInfo = None
+
+IST_TZ = ZoneInfo("Asia/Kolkata") if ZoneInfo is not None else timezone(timedelta(hours=5, minutes=30))
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
@@ -213,6 +219,7 @@ def generate_cancer_discovery_pdf(
     max_similarity: Optional[float] = None,
     external_intel: Optional[Dict[str, Any]] = None,
     fp_summary: Optional[Dict[str, Any]] = None,
+    report_timestamp: Optional[str] = None,
     **kwargs
 ) -> bytes:
     """
@@ -305,8 +312,9 @@ def generate_cancer_discovery_pdf(
     elements = []
 
     # 1. Professional Laboratory Header Banner
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    report_id = f"SCR-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+    now_ist = datetime.now(IST_TZ)
+    now_str = report_timestamp or now_ist.strftime("%Y-%m-%d %I:%M:%S %p IST")
+    report_id = f"SCR-{now_ist.strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
     ext_id_tokens = []
     if external_intel and external_intel.get("found"):
         if external_intel.get("chembl_id"):

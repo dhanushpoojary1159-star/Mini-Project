@@ -156,7 +156,7 @@ async def oauth2callback(request: Request):
     if not user_info:
         user_info = await oauth.google.userinfo(token=token)
 
-    email = (user_info or {}).get("email", "").strip()
+    email = (user_info or {}).get("email", "").strip().lower()
     if not email:
         raise HTTPException(status_code=400, detail="Google account did not return a verified email address.")
 
@@ -176,14 +176,14 @@ async def oauth2callback(request: Request):
 @app.get("/auth/logout")
 def auth_logout_get(request: Request):
     """Clears the researcher session cookie and redirects to login."""
-    request.session.pop("user", None)
+    request.session.clear()
     return RedirectResponse(url="/", status_code=302)
 
 
 @app.post("/auth/logout")
 def auth_logout_post(request: Request):
     """Clears the researcher session cookie via JSON API."""
-    request.session.pop("user", None)
+    request.session.clear()
     return {"status": "success", "authenticated": False}
 
 

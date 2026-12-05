@@ -1258,7 +1258,7 @@
               <p id="profile-name" class="profile-name">Researcher</p>
               <p id="profile-email" class="profile-email"></p>
             </div>
-            <button id="nav-analytics-btn" class="popover-action" type="button">📊 My Analytics Dashboard</button>
+            <button id="nav-analytics-btn" class="popover-action" type="button">📊 My Analytics Dashboard <span id="nav-history-badge" style="margin-left:auto; font-size:0.75rem; font-weight:700; color:var(--accent);"></span></button>
             <a href="/auth/logout" class="popover-action danger">🚪 Sign Out</a>
           </div>
         </div>
@@ -1749,6 +1749,65 @@
       };
     }
 
+    async function syncUserHistoryAndRestore(autoRestoreLatest = false) {
+      try {
+        const res = await fetch("/api/history?timeframe=all", {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const hist = await res.json();
+        state.analyticsData = hist;
+        const badge = $("nav-history-badge");
+        if (badge) {
+          badge.textContent = hist.total_screened > 0 ? `(${hist.total_screened})` : "";
+        }
+        renderAnalytics(hist);
+
+        if (autoRestoreLatest && !state.lastResult && Array.isArray(hist.records) && hist.records.length > 0) {
+          const latest = hist.records[0];
+          const cname = latest.compound_name || "";
+          const csmiles = latest.canonical_smiles || "";
+          if (!csmiles) return;
+
+          if (state.presets && state.presets[cname]) {
+            $("preset-select").value = cname;
+            handlePresetChange();
+          } else {
+            $("preset-select").value = "custom";
+            $("chemical-name-input").value = cname;
+            $("smiles-input").value = csmiles;
+          }
+
+          const sRes = await fetch("/api/screen", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+              smiles: csmiles,
+              compound_name: cname || "Custom Candidate",
+              model: $("model-select").value || "all",
+              record_history: false,
+            }),
+          });
+          if (sRes.ok) {
+            const sData = await sRes.json();
+            if (latest.screened_at) {
+              sData.timestamp = latest.screened_at;
+              sData.screened_at = latest.screened_at;
+            }
+            state.lastResult = sData;
+            $("empty-state").classList.add("hidden");
+            $("results-section").classList.remove("hidden");
+            renderResults(sData);
+            setTimeout(() => switchTab(state.activeTab), 20);
+          }
+        }
+      } catch (err) {
+        console.error("History sync failed", err);
+      }
+    }
+
     async function bootstrapSession() {
       applyTheme(state.theme);
       try {
@@ -1762,6 +1821,7 @@
           state.user = data.user;
           showWorkstation();
           await loadPresets();
+          await syncUserHistoryAndRestore(true);
         } else {
           showAuthView();
         }
@@ -1882,6 +1942,8 @@
             smiles,
             compound_name: compoundName,
             model,
+            client_timestamp: new Date().toISOString(),
+            record_history: true,
           }),
         });
         const data = await res.json();
@@ -1893,6 +1955,7 @@
         $("results-section").classList.remove("hidden");
         renderResults(data);
         setTimeout(() => switchTab(state.activeTab), 20);
+        syncUserHistoryAndRestore(false);
       } catch (err) {
         errBox.textContent = err.message || "Unable to complete screening request.";
         errBox.classList.remove("hidden");
@@ -1932,7 +1995,8 @@
     function renderResults(data) {
       // Verified Molecule Banner & OVERALL RESULT Banner
       $("verified-molecule-text").innerHTML = `✅ <strong>Verified Molecule:</strong> ${escapeHtml(data.compound_name)}`;
-      $("verified-source-text").textContent = data.verification || "RDKit Canonical Validated";
+      const tsSuffix = data.timestamp ? ` | Screened: ${data.timestamp}` : "";
+      $("verified-source-text").textContent = `${data.verification || "RDKit Canonical Validated"}${tsSuffix}`;
 
       const isActive = data.consensus === "Active";
       const banner = $("verdict-banner");
@@ -2250,6 +2314,8 @@
               smiles: state.lastResult.canonical_smiles,
               compound_name: state.lastResult.compound_name,
               model: $("model-select").value || "all",
+              report_timestamp: state.lastResult.timestamp || null,
+              client_timestamp: new Date().toISOString(),
             }
           : {
               timeframe: state.timeframe,

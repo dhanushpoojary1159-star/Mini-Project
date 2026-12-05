@@ -10,6 +10,45 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:
+    ZoneInfo = None
+
+IST_TZ = ZoneInfo("Asia/Kolkata") if ZoneInfo is not None else timezone(timedelta(hours=5, minutes=30))
+IST_FORMAT = "%Y-%m-%d %I:%M:%S %p IST"
+
+
+def format_ist_timestamp(client_iso: Optional[str] = None) -> str:
+    """Returns timezone-aware Asia/Kolkata timestamp formatted as 'YYYY-MM-DD HH:MM:SS AM/PM IST'."""
+    try:
+        return datetime.now(IST_TZ).strftime(IST_FORMAT)
+    except Exception:
+        if client_iso:
+            try:
+                parsed = datetime.fromisoformat(str(client_iso).replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                return parsed.astimezone(timezone(timedelta(hours=5, minutes=30))).strftime(IST_FORMAT)
+            except Exception:
+                pass
+        return datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime(IST_FORMAT)
+
+
+def _parse_screened_at(ts_str: str) -> Optional[datetime]:
+    """Parses IST 12-hour timestamps or legacy 24-hour UTC timestamps into timezone-aware datetimes."""
+    raw = str(ts_str or "").strip()
+    if not raw:
+        return None
+    for fmt, tz in ((IST_FORMAT, IST_TZ), ("%Y-%m-%d %I:%M:%S %p", IST_TZ)):
+        try:
+            return datetime.strptime(raw, fmt).replace(tzinfo=tz)
+        except ValueError:
+            pass
+    try:
+        return datetime.strptime(raw[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DB_PATH = os.path.join(BASE_DIR, "data", "screening_history.db")
@@ -66,11 +105,15 @@ def init_db(db_path: Optional[str] = None) -> None:
                     logp REAL,
                     tpsa REAL,
                     lipinski_compliant INTEGER NOT NULL,
+                    model_breakdown_json TEXT,
                     screened_at TEXT NOT NULL,
                     FOREIGN KEY (user_email) REFERENCES users (email)
                 )
                 """
             )
+            cols = {row["name"] for row in conn.execute("PRAGMA table_info(screening_logs)").fetchall()}
+            if "model_breakdown_json" not in cols:
+                conn.execute("ALTER TABLE screening_logs ADD COLUMN model_breakdown_json TEXT")
             conn.execute(
                 """
                 CREATE INDEX IF NOT EXISTS idx_screening_logs_user_time
@@ -103,7 +146,7 @@ def upsert_user(
     if not clean_email:
         raise ValueError("User email cannot be empty.")
     clean_name = (name or clean_email.split("@")[0]).strip()
-    ts = last_login or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    ts = last_login or format_ist_timestamp()
 
     with closing(_connect(db_path)) as conn:
         with conn:
@@ -134,6 +177,7 @@ def log_screening_result(
     tpsa: Optional[float] = None,
     lipinski_compliant: bool = True,
     screened_at: Optional[str] = None,
+    model_breakdown_json: Optional[str] = None,
     db_path: Optional[str] = None,
 ) -> int:
     """Persists a completed compound screening result for the authenticated user."""
@@ -142,21 +186,28 @@ def log_screening_result(
     if not clean_email:
         raise ValueError("user_email is required to log a screening result.")
 
-    ts = screened_at or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    ts = screened_at or format_ist_timestamp()
     clean_verdict = str(verdict or "Inactive").strip().upper()
     if clean_verdict not in ("ACTIVE", "INACTIVE"):
         clean_verdict = "ACTIVE" if "active" in clean_verdict.lower() and "in" not in clean_verdict.lower() else "INACTIVE"
 
     with closing(_connect(db_path)) as conn:
         with conn:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO users (email, name, last_login)
+                VALUES (?, ?, ?)
+                """,
+                (clean_email, clean_email.split("@")[0], ts),
+            )
             cur = conn.execute(
                 """
                 INSERT INTO screening_logs (
                     user_email, compound_name, canonical_smiles, verdict,
                     consensus_confidence, svm_conf, rf_conf, qsvm_conf,
-                    mw, logp, tpsa, lipinski_compliant, screened_at
+                    mw, logp, tpsa, lipinski_compliant, model_breakdown_json, screened_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     clean_email,
@@ -171,6 +222,7 @@ def log_screening_result(
                     float(logp) if logp is not None else None,
                     float(tpsa) if tpsa is not None else None,
                     1 if lipinski_compliant else 0,
+                    model_breakdown_json,
                     ts,
                 ),
             )
@@ -192,27 +244,28 @@ def get_user_analytics(
     if tf not in ("week", "month", "year", "all"):
         tf = "all"
 
-    params: List[Any] = [clean_email]
-    where_clause = "WHERE user_email = ?"
-    if tf in _TIMEFRAME_DAYS:
-        cutoff = (datetime.now(timezone.utc) - timedelta(days=_TIMEFRAME_DAYS[tf])).strftime("%Y-%m-%d %H:%M:%S")
-        where_clause += " AND screened_at >= ?"
-        params.append(cutoff)
-
     with closing(_connect(db_path)) as conn:
         rows = conn.execute(
-            f"""
+            """
             SELECT id, user_email, compound_name, canonical_smiles, verdict,
                    consensus_confidence, svm_conf, rf_conf, qsvm_conf,
-                   mw, logp, tpsa, lipinski_compliant, screened_at
+                   mw, logp, tpsa, lipinski_compliant, model_breakdown_json, screened_at
             FROM screening_logs
-            {where_clause}
-            ORDER BY screened_at DESC, id DESC
+            WHERE user_email = ?
+            ORDER BY id DESC
             """,
-            tuple(params),
+            (clean_email,),
         ).fetchall()
 
     records = [dict(r) for r in rows]
+    if tf in _TIMEFRAME_DAYS:
+        cutoff = datetime.now(IST_TZ) - timedelta(days=_TIMEFRAME_DAYS[tf])
+        filtered_records = []
+        for rec in records:
+            parsed_dt = _parse_screened_at(rec.get("screened_at", ""))
+            if parsed_dt is not None and parsed_dt >= cutoff:
+                filtered_records.append(rec)
+        records = filtered_records
     total_screened = len(records)
     active_hits = sum(1 for r in records if str(r.get("verdict", "")).upper() == "ACTIVE")
     inactive_hits = total_screened - active_hits
@@ -290,7 +343,7 @@ def set_cached_prediction(
     if not clean_smi or not isinstance(result, dict):
         return
     init_db(db_path)
-    ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    ts = format_ist_timestamp()
     payload_json = json.dumps(result)
     with closing(_connect(db_path)) as conn:
         with conn:
