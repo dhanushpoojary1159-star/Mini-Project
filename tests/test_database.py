@@ -8,6 +8,8 @@ from core.database import (
     upsert_user,
     log_screening_result,
     get_user_analytics,
+    get_cached_prediction,
+    set_cached_prediction,
 )
 
 
@@ -102,6 +104,14 @@ class TestDatabaseModule(unittest.TestCase):
         self.assertEqual(all_stats["inactive_hits"], 2)
         self.assertEqual(all_stats["lipinski_compliance_pct"], 75.0)
         self.assertEqual(len(all_stats["time_series"]), 4)
+
+    def test_prediction_cache_persistence(self):
+        smi = "CC(=O)Oc1ccccc1C(=O)O"
+        self.assertIsNone(get_cached_prediction(smi, "all", db_path=self.db_path))
+        payload = {"canonical_smiles": smi, "consensus": "Inactive", "consensus_confidence": 85.0}
+        set_cached_prediction(smi, "all", payload, db_path=self.db_path)
+        loaded = get_cached_prediction(smi, "all", db_path=self.db_path)
+        self.assertEqual(loaded, payload)
 
 
 if __name__ == "__main__":

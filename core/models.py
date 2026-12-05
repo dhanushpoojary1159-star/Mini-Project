@@ -234,7 +234,37 @@ class QuantumKernelSimulator:
         self.circuit = None
         self._init_qnode()
 
+    def _init_vectorized_basis(self):
+        """Precomputes exact tensor Hadamard matrix and Z/ZZ phase basis tables for ZZFeatureMap."""
+        if self.n_qubits > 10:
+            self._H_full = None
+            return
+        dim = 1 << self.n_qubits
+        h1 = np.array([[1.0, 1.0], [1.0, -1.0]], dtype=np.complex128) / np.sqrt(2.0)
+        h_full = h1
+        for _ in range(self.n_qubits - 1):
+            h_full = np.kron(h_full, h1)
+        basis = np.arange(dim)[:, None]
+        shifts = (self.n_qubits - 1 - np.arange(self.n_qubits))[None, :]
+        bits = (basis >> shifts) & 1
+        z_signs = 1.0 - 2.0 * bits.astype(np.float64)
+        pairs = (
+            [(i, i + 1) for i in range(self.n_qubits - 1)]
+            if self.entanglement == "linear"
+            else [(i, j) for i in range(self.n_qubits) for j in range(i + 1, self.n_qubits)]
+        )
+        zz_signs = (
+            np.column_stack([z_signs[:, i] * z_signs[:, j] for i, j in pairs])
+            if pairs
+            else np.zeros((dim, 0), dtype=np.float64)
+        )
+        self._H_full = h_full
+        self._z_signs = z_signs
+        self._pairs = pairs
+        self._zz_signs = zz_signs
+
     def _init_qnode(self):
+        self._init_vectorized_basis()
         if not PENNYLANE_AVAILABLE:
             self.dev = None
             self.circuit = None
@@ -274,16 +304,37 @@ class QuantumKernelSimulator:
         self._init_qnode()
 
     def compute_quantum_state(self, x_nd: np.ndarray) -> np.ndarray:
-        if PENNYLANE_AVAILABLE and self.circuit is not None:
-            return np.array(self.circuit(x_nd), dtype=np.complex128)
-        angles = np.asarray(x_nd, dtype=float)
-        state = np.array([1.0], dtype=np.complex128)
-        for c, s in zip(np.cos(angles), np.sin(angles)):
-            state = np.kron(state, np.array([c, s], dtype=np.complex128))
-        return state
+        x_arr = np.asarray(x_nd, dtype=np.float64).reshape(1, -1)
+        return self.compute_quantum_states(x_arr)[0]
 
     def compute_quantum_states(self, X: np.ndarray) -> np.ndarray:
-        return np.array([self.compute_quantum_state(x) for x in X], dtype=np.complex128)
+        X_arr = np.atleast_2d(np.asarray(X, dtype=np.float64))
+        if getattr(self, "_H_full", None) is not None:
+            dim = 1 << self.n_qubits
+            batch_size = X_arr.shape[0]
+            states = np.zeros((batch_size, dim), dtype=np.complex128)
+            states[:, 0] = 1.0
+            ang1 = X_arr @ self._z_signs.T
+            if self._pairs:
+                pi_diff = np.pi - X_arr
+                pair_prod = np.column_stack([pi_diff[:, i] * pi_diff[:, j] for i, j in self._pairs])
+                ang2 = pair_prod @ self._zz_signs.T
+            else:
+                ang2 = 0.0
+            phases = np.exp(-1j * (ang1 + ang2))
+            for _ in range(self.reps):
+                states = states @ self._H_full.T
+                states *= phases
+            return states
+        if PENNYLANE_AVAILABLE and self.circuit is not None:
+            return np.array([np.array(self.circuit(x), dtype=np.complex128) for x in X_arr], dtype=np.complex128)
+        out = []
+        for x in X_arr:
+            state = np.array([1.0], dtype=np.complex128)
+            for c, s in zip(np.cos(x), np.sin(x)):
+                state = np.kron(state, np.array([c, s], dtype=np.complex128))
+            out.append(state)
+        return np.array(out, dtype=np.complex128)
 
     def compute_kernel_matrix(self, X_A: np.ndarray, X_B: np.ndarray) -> np.ndarray:
         states_A = self.compute_quantum_states(X_A)
@@ -312,6 +363,16 @@ class QuantumKernelSVC(BaseEstimator, ClassifierMixin):
         self.probability = probability
         self.random_state = random_state
 
+    def _ensure_train_states(self) -> np.ndarray:
+        """Precomputes and caches normalized training statevectors and transposed conjugate matrix."""
+        train_states = getattr(self, "_train_states_", None)
+        if train_states is None:
+            train_states = self.kernel_sim_.compute_quantum_states(self.X_train_)
+            self._train_states_ = train_states
+        if getattr(self, "_train_states_conj_t_", None) is None:
+            self._train_states_conj_t_ = train_states.conj().T
+        return self._train_states_conj_t_
+
     def fit(self, X: np.ndarray, y: np.ndarray):
         self.X_train_ = np.asarray(X, dtype=float)
         self.classes_ = np.unique(y)
@@ -319,7 +380,8 @@ class QuantumKernelSVC(BaseEstimator, ClassifierMixin):
             n_qubits=self.n_qubits, reps=self.reps, entanglement=self.entanglement
         )
         self._train_states_ = self.kernel_sim_.compute_quantum_states(self.X_train_)
-        K_train = np.clip(np.abs(np.dot(self._train_states_, self._train_states_.conj().T)) ** 2, 0.0, 1.0)
+        self._train_states_conj_t_ = self._train_states_.conj().T
+        K_train = np.clip(np.abs(np.dot(self._train_states_, self._train_states_conj_t_)) ** 2, 0.0, 1.0)
         self.svc_ = SVC(
             kernel="precomputed", C=self.C, class_weight=self.class_weight,
             probability=self.probability, random_state=self.random_state
@@ -329,12 +391,9 @@ class QuantumKernelSVC(BaseEstimator, ClassifierMixin):
 
     def _compute_test_kernel(self, X: np.ndarray) -> np.ndarray:
         X_arr = np.asarray(X, dtype=float)
-        train_states = getattr(self, "_train_states_", None)
-        if train_states is None:
-            train_states = self.kernel_sim_.compute_quantum_states(self.X_train_)
-            self._train_states_ = train_states
+        train_conj_t = self._ensure_train_states()
         test_states = self.kernel_sim_.compute_quantum_states(X_arr)
-        return np.clip(np.abs(np.dot(test_states, train_states.conj().T)) ** 2, 0.0, 1.0)
+        return np.clip(np.abs(np.dot(test_states, train_conj_t)) ** 2, 0.0, 1.0)
 
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
         K_test = self._compute_test_kernel(X)
@@ -484,6 +543,8 @@ class CancerDiscoveryModelManager:
                     self.svm_model = cached["svm"]
                     self.rf_model = cached["rf"]
                     self.qsvm_model = cached["qsvm"]
+                    if hasattr(self.qsvm_model, "named_steps") and hasattr(self.qsvm_model.named_steps.get("qsvm"), "_ensure_train_states"):
+                        self.qsvm_model.named_steps["qsvm"]._ensure_train_states()
                     self.is_initialized = True
                     return
             except Exception as e:

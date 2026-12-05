@@ -31,7 +31,12 @@ from core.chemistry import (
     fetch_external_compound_intel,
     SAMPLE_MOLECULES
 )
-from core.database import get_user_analytics, log_screening_result
+from core.database import (
+    get_cached_prediction,
+    get_user_analytics,
+    log_screening_result,
+    set_cached_prediction,
+)
 from core.models import model_manager
 from core.rag_engine import rag_engine
 from core.pdf_generator import generate_cancer_discovery_pdf
@@ -320,8 +325,16 @@ def get_sample_molecules():
 
 
 @lru_cache(maxsize=256)
-def _cached_screen_inference(canonical_smiles: str, compound_name: str, model_choice: str) -> Dict[str, Any]:
-    """LRU-cached inference pipeline keyed by (canonical_smiles, compound_name, model_choice)."""
+def _cached_screen_inference(canonical_smiles: str, model_choice: str) -> Dict[str, Any]:
+    """
+    Two-tier cached inference pipeline keyed by (canonical_smiles, model_choice):
+    1) In-process LRU cache (sub-millisecond)
+    2) Persistent SQLite prediction_cache table (< 10 ms across Render restarts)
+    """
+    db_hit = get_cached_prediction(canonical_smiles, model_choice)
+    if db_hit is not None:
+        return db_hit
+
     mol = Chem.MolFromSmiles(canonical_smiles)
     props = get_molecular_properties(mol)
     fp = generate_morgan_fingerprint(mol)
@@ -346,9 +359,8 @@ def _cached_screen_inference(canonical_smiles: str, compound_name: str, model_ch
         else 0.0
     )
 
-    return {
+    result = {
         "canonical_smiles": canonical_smiles,
-        "compound_name": compound_name,
         "properties": props,
         "predictions": predictions,
         "in_domain": ad_status["in_domain"],
@@ -364,12 +376,33 @@ def _cached_screen_inference(canonical_smiles: str, compound_name: str, model_ch
         "total_models": total_models,
         "benchmarks": model_manager.get_benchmark_metrics(),
     }
+    set_cached_prediction(canonical_smiles, model_choice, result)
+    return result
+
+
+def warmup_preset_predictions() -> int:
+    """Precomputes and caches inference results for all curated presets into SQLite + LRU memory."""
+    warmed = 0
+    for name, meta in BALANCED_PRESETS.items():
+        smi = str((meta or {}).get("smiles", "")).strip()
+        if not smi:
+            continue
+        valid, canonical_smi, mol = validate_smiles(smi)
+        if not valid or mol is None:
+            continue
+        try:
+            _cached_screen_inference(canonical_smi, "all")
+            warmed += 1
+        except Exception as exc:
+            print(f"[Warmup] Skipped {name}: {exc}")
+    print(f"[Warmup] Cached {warmed}/{len(BALANCED_PRESETS)} curated presets.")
+    return warmed
 
 
 @router.post("/api/screen")
 def screen_compound(req: ScreenRequest, request: Request):
     """
-    Validates SMILES, executes LRU-cached SVM/RF/QSVM inference, persists screening log
+    Validates SMILES, executes LRU + SQLite cached SVM/RF/QSVM inference, persists screening log
     to SQLite for authenticated researchers, and returns full verdicts, Lipinski/Veber metrics,
     RDKit 2D structure SVG, radar coordinates, and diagnostics.
     """
@@ -390,7 +423,8 @@ def screen_compound(req: ScreenRequest, request: Request):
     canonical_smi = details.get("canonical_smiles", req.smiles)
     resolved_name = details.get("input_name") or req.compound_name.strip() or "Custom Candidate"
 
-    payload = copy.deepcopy(_cached_screen_inference(canonical_smi, resolved_name, model_choice))
+    payload = copy.deepcopy(_cached_screen_inference(canonical_smi, model_choice))
+    payload["compound_name"] = resolved_name
     props = payload["properties"]
     predictions = payload["predictions"]
 

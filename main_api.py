@@ -8,6 +8,7 @@ or
 
 import os
 import tempfile
+import threading
 import warnings
 from contextlib import asynccontextmanager
 
@@ -27,16 +28,16 @@ try:
 except ImportError:
     OAuth = None
 
-from api.routes import router
+from api.routes import router, warmup_preset_predictions
 from core.database import init_db, upsert_user
 from core.models import model_manager
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 
-SECRET_KEY = os.environ.get(
-    "SECRET_KEY",
-    "quantum-cancer-therapeutics-dev-secret-change-in-production",
+SECRET_KEY = (
+    os.environ.get("SECRET_KEY", "").strip()
+    or "quantum-cancer-therapeutics-persistent-session-secret-v2"
 )
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
@@ -55,11 +56,12 @@ if OAuth is not None and GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Initializes SQLite tables, ML/QSVM models, and ChEMBL datasets upon launch."""
+    """Initializes SQLite tables, ML/QSVM models, ChEMBL datasets, and background preset cache."""
     print("[API] Initializing database, models, and ChEMBL cancer datasets...")
     init_db()
     model_manager.initialize()
     print("[API] Models and database initialized successfully.")
+    threading.Thread(target=warmup_preset_predictions, daemon=True).start()
     yield
 
 
@@ -76,13 +78,14 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Signed cookie session middleware for Google OAuth 2.0 researcher sessions
+# Persistent 14-day signed cookie session middleware for Google OAuth 2.0 researcher sessions
 app.add_middleware(
     SessionMiddleware,
     secret_key=SECRET_KEY,
     session_cookie="qct_session",
+    max_age=60 * 60 * 24 * 14,
     same_site="lax",
-    https_only=False,
+    https_only=os.getenv("RENDER") is not None,
 )
 
 # Hardened CORS policy restricted to trusted local development and UI hosts

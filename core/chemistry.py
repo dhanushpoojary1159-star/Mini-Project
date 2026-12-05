@@ -13,6 +13,7 @@ import json
 import urllib.request
 import urllib.parse
 import warnings
+from functools import lru_cache
 from typing import Dict, Any, Tuple, Optional, List
 import numpy as np
 import pandas as pd
@@ -206,15 +207,13 @@ def _load_chembl_dataset_into_registry():
 _load_chembl_dataset_into_registry()
 
 
-def query_pubchem_smiles(name: str) -> Optional[str]:
-    """Queries PubChem PUG REST API for the canonical SMILES of a chemical name."""
-    clean_name = name.strip()
-    if not clean_name:
-        return None
+@lru_cache(maxsize=512)
+def _query_pubchem_smiles_cached(clean_name: str) -> Optional[str]:
+    """Cached PubChem PUG-REST name-to-SMILES lookup."""
     url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{urllib.parse.quote(clean_name)}/property/ConnectivitySMILES,CanonicalSMILES/JSON"
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
-        with urllib.request.urlopen(req, timeout=2.5) as resp:
+        with urllib.request.urlopen(req, timeout=2.0) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             props = data.get("PropertyTable", {}).get("Properties", [{}])[0]
             smi = props.get("ConnectivitySMILES") or props.get("CanonicalSMILES") or props.get("SMILES")
@@ -223,6 +222,14 @@ def query_pubchem_smiles(name: str) -> Optional[str]:
     except Exception:
         pass
     return None
+
+
+def query_pubchem_smiles(name: str) -> Optional[str]:
+    """Queries PubChem PUG REST API for the canonical SMILES of a chemical name (cached)."""
+    clean_name = name.strip().lower()
+    if not clean_name:
+        return None
+    return _query_pubchem_smiles_cached(clean_name)
 
 
 def validate_smiles(smiles: str) -> Tuple[bool, str, Optional[Chem.Mol]]:
@@ -792,7 +799,7 @@ def fetch_external_compound_intel(smiles: str) -> Dict[str, Any]:
             "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/"
             "property/Title,IUPACName,MolecularFormula/JSON"
         )
-        resp = requests.post(pubchem_url, data={"smiles": canon_smi}, timeout=4)
+        resp = requests.post(pubchem_url, data={"smiles": canon_smi}, timeout=2)
         if resp.status_code == 200:
             props_list = resp.json().get("PropertyTable", {}).get("Properties", [])
             if props_list:
@@ -812,7 +819,7 @@ def fetch_external_compound_intel(smiles: str) -> Dict[str, Any]:
             {"molecule_structures__canonical_smiles__exact": canon_smi, "limit": 1},
             {"molecule_structures__standard_inchi_key__exact": inchi_key, "limit": 1},
         ):
-            resp = requests.get(chembl_mol_url, params=params, headers={"Accept": "application/json"}, timeout=4)
+            resp = requests.get(chembl_mol_url, params=params, headers={"Accept": "application/json"}, timeout=2)
             if resp.status_code == 200:
                 mols = resp.json().get("molecules", [])
                 if mols:
@@ -833,7 +840,7 @@ def fetch_external_compound_intel(smiles: str) -> Dict[str, Any]:
                 "https://www.ebi.ac.uk/chembl/api/data/activity.json",
                 params={"molecule_chembl_id": chembl_id, "limit": 1},
                 headers={"Accept": "application/json"},
-                timeout=4
+                timeout=2
             )
             if resp.status_code == 200:
                 bioactivity_count = resp.json().get("page_meta", {}).get("total_count")
@@ -845,7 +852,7 @@ def fetch_external_compound_intel(smiles: str) -> Dict[str, Any]:
                 "https://www.ebi.ac.uk/chembl/api/data/activity.json",
                 params={"molecule_chembl_id": chembl_id, "pchembl_value__gte": 6.0, "limit": 5},
                 headers={"Accept": "application/json"},
-                timeout=4
+                timeout=2
             )
             if resp_pot.status_code == 200:
                 potent_bioactivity_count = resp_pot.json().get("page_meta", {}).get("total_count")
@@ -857,7 +864,7 @@ def fetch_external_compound_intel(smiles: str) -> Dict[str, Any]:
                 "https://www.ebi.ac.uk/chembl/api/data/mechanism.json",
                 params={"molecule_chembl_id": chembl_id, "limit": 5},
                 headers={"Accept": "application/json"},
-                timeout=4
+                timeout=2
             )
             if resp_mech.status_code == 200:
                 for m_item in resp_mech.json().get("mechanisms", []):

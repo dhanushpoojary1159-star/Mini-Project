@@ -1206,7 +1206,7 @@
 </head>
 <body>
   <!-- ================= UNAUTHENTICATED LOGIN VIEW ================= -->
-  <section id="auth-view" class="auth-shell">
+  <section id="auth-view" class="auth-shell hidden">
     <div class="auth-brand">
       <div class="auth-brand-badge" aria-hidden="true">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1752,9 +1752,13 @@
     async function bootstrapSession() {
       applyTheme(state.theme);
       try {
-        const res = await fetch("/api/me", { credentials: "same-origin" });
+        const res = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
+        if (res.status === 401 || !res.ok) {
+          showAuthView();
+          return;
+        }
         const data = await res.json();
-        if (data && data.authenticated && data.user) {
+        if (data && data.authenticated === true && data.user) {
           state.user = data.user;
           showWorkstation();
           await loadPresets();

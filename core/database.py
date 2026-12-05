@@ -4,6 +4,7 @@ Stores authenticated user profiles and per-user compound screening history
 in data/screening_history.db using Python's built-in sqlite3 module.
 """
 
+import json
 import os
 import sqlite3
 from contextlib import closing
@@ -74,6 +75,17 @@ def init_db(db_path: Optional[str] = None) -> None:
                 """
                 CREATE INDEX IF NOT EXISTS idx_screening_logs_user_time
                 ON screening_logs (user_email, screened_at)
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS prediction_cache (
+                    canonical_smiles TEXT NOT NULL,
+                    architecture TEXT NOT NULL,
+                    result_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (canonical_smiles, architecture)
+                )
                 """
             )
 
@@ -236,3 +248,59 @@ def get_user_analytics(
         "records": records,
         "time_series": time_series,
     }
+
+
+def get_cached_prediction(
+    canonical_smiles: str,
+    architecture: str,
+    db_path: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Retrieves a persistently cached prediction payload keyed by (canonical_smiles, architecture)."""
+    clean_smi = str(canonical_smiles or "").strip()
+    clean_arch = str(architecture or "all").strip().lower()
+    if not clean_smi:
+        return None
+    init_db(db_path)
+    with closing(_connect(db_path)) as conn:
+        row = conn.execute(
+            """
+            SELECT result_json FROM prediction_cache
+            WHERE canonical_smiles = ? AND architecture = ?
+            """,
+            (clean_smi, clean_arch),
+        ).fetchone()
+    if not row:
+        return None
+    try:
+        parsed = json.loads(row["result_json"])
+        return parsed if isinstance(parsed, dict) else None
+    except Exception:
+        return None
+
+
+def set_cached_prediction(
+    canonical_smiles: str,
+    architecture: str,
+    result: Dict[str, Any],
+    db_path: Optional[str] = None,
+) -> None:
+    """Stores or refreshes a serialized JSON screening result in SQLite prediction_cache."""
+    clean_smi = str(canonical_smiles or "").strip()
+    clean_arch = str(architecture or "all").strip().lower()
+    if not clean_smi or not isinstance(result, dict):
+        return
+    init_db(db_path)
+    ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    payload_json = json.dumps(result)
+    with closing(_connect(db_path)) as conn:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO prediction_cache (canonical_smiles, architecture, result_json, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(canonical_smiles, architecture) DO UPDATE SET
+                    result_json = excluded.result_json,
+                    updated_at = excluded.updated_at
+                """,
+                (clean_smi, clean_arch, payload_json, ts),
+            )
