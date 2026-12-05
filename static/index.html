@@ -1305,7 +1305,7 @@
 
       <section id="empty-state" class="card empty-state">
         <div class="empty-state-icon">⚗️</div>
-        <h3>Select a compound or enter custom SMILES</h3>
+        <h3>Select/enter the compound</h3>
         <p style="margin: 0;">Choose from curated active therapeutics &amp; benchmark controls above, or enter any SMILES structure and click <strong>Screen compound</strong>.</p>
       </section>
 
@@ -1849,7 +1849,7 @@
           state.user = data.user;
           showWorkstation();
           await loadPresets();
-          await syncUserHistoryAndRestore(true);
+          await syncUserHistoryAndRestore(false);
         } else {
           showAuthView();
         }
@@ -1912,7 +1912,15 @@
         .trim();
     }
 
+    function clearScreeningResults() {
+      state.lastResult = null;
+      if (state.fullscreenTargetId) closeFullscreen();
+      $("results-section").classList.add("hidden");
+      $("empty-state").classList.remove("hidden");
+    }
+
     function handlePresetChange() {
+      clearScreeningResults();
       const val = $("preset-select").value;
       const nameInput = $("chemical-name-input");
       const smilesInput = $("smiles-input");
@@ -2513,6 +2521,8 @@
 
       $("preset-select").addEventListener("change", handlePresetChange);
       $("screen-btn").addEventListener("click", runScreening);
+      $("smiles-input").addEventListener("input", clearScreeningResults);
+      $("chemical-name-input").addEventListener("input", clearScreeningResults);
       $("smiles-input").addEventListener("keydown", (e) => {
         if (e.key === "Enter") runScreening();
       });
