@@ -1768,7 +1768,12 @@
           const latest = hist.records[0];
           const cname = latest.compound_name || "";
           const csmiles = latest.canonical_smiles || "";
+          const carch = latest.architecture || "all";
           if (!csmiles) return;
+
+          if ($("model-select") && ["all", "qsvm", "svm", "rf"].includes(carch)) {
+            $("model-select").value = carch;
+          }
 
           if (state.presets && state.presets[cname]) {
             $("preset-select").value = cname;
@@ -1779,6 +1784,29 @@
             $("smiles-input").value = csmiles;
           }
 
+          let restoredPayload = null;
+          if (latest.result_payload_json) {
+            try {
+              restoredPayload = JSON.parse(latest.result_payload_json);
+            } catch (e) {
+              restoredPayload = null;
+            }
+          }
+
+          if (restoredPayload && restoredPayload.predictions && restoredPayload.properties) {
+            restoredPayload.compound_name = cname || restoredPayload.compound_name;
+            if (latest.screened_at) {
+              restoredPayload.timestamp = latest.screened_at;
+              restoredPayload.screened_at = latest.screened_at;
+            }
+            state.lastResult = restoredPayload;
+            $("empty-state").classList.add("hidden");
+            $("results-section").classList.remove("hidden");
+            renderResults(restoredPayload);
+            setTimeout(() => switchTab(state.activeTab), 20);
+            return;
+          }
+
           const sRes = await fetch("/api/screen", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -1786,7 +1814,7 @@
             body: JSON.stringify({
               smiles: csmiles,
               compound_name: cname || "Custom Candidate",
-              model: $("model-select").value || "all",
+              model: carch,
               record_history: false,
             }),
           });
@@ -1864,6 +1892,7 @@
             select.remove(2);
           }
           Object.entries(data.samples).forEach(([name, meta]) => {
+            if (/^CHEMBL/i.test(name)) return;
             const opt = document.createElement("option");
             opt.value = name;
             const labelTag = meta.true_activity === "Active" ? "Active Control" : "Inactive Control";

@@ -101,8 +101,8 @@ BALANCED_PRESETS: Dict[str, Dict[str, Any]] = {
         "Imatinib": SAMPLE_MOLECULES["Imatinib"],
         "Erlotinib": SAMPLE_MOLECULES["Erlotinib"],
         "Fluorouracil": SAMPLE_MOLECULES["Fluorouracil"],
-        "CHEMBL42035": SAMPLE_MOLECULES["CHEMBL42035"],
-        "CHEMBL22036": SAMPLE_MOLECULES["CHEMBL22036"],
+        "Loperamide": SAMPLE_MOLECULES["Loperamide"],
+        "Atropine": SAMPLE_MOLECULES["Atropine"],
         "Aspirin": {
             "smiles": "CC(=O)Oc1ccccc1C(=O)O",
             "description": "Cyclooxygenase (COX) NSAID reference control with negative antineoplastic baseline.",
@@ -446,31 +446,12 @@ def screen_compound(req: ScreenRequest, request: Request):
     verdict_banner = "ACTIVE AGAINST CANCER" if is_active else "INACTIVE AGAINST CANCER"
     actual_ts = format_ist_timestamp(req.client_timestamp)
 
-    session_obj = request.scope.get("session") or {}
-    session_user = session_obj.get("user") if isinstance(session_obj, dict) else None
-    if session_user and session_user.get("email") and req.record_history:
-        log_screening_result(
-            user_email=str(session_user["email"]).strip().lower(),
-            compound_name=resolved_name,
-            canonical_smiles=canonical_smi,
-            verdict="ACTIVE" if is_active else "INACTIVE",
-            consensus_confidence=payload["consensus_confidence"],
-            svm_conf=predictions.get("svm", {}).get("confidence"),
-            rf_conf=predictions.get("rf", {}).get("confidence"),
-            qsvm_conf=predictions.get("qsvm", {}).get("confidence"),
-            mw=props.get("molecular_weight"),
-            logp=props.get("alogp"),
-            tpsa=props.get("polar_surface_area"),
-            lipinski_compliant=bool(props.get("is_druglike", True)),
-            screened_at=actual_ts,
-            model_breakdown_json=json.dumps(predictions),
-        )
-
-    return {
+    response_payload = {
         "status": "success",
         "compound_name": resolved_name,
         "input_smiles": req.smiles,
         "canonical_smiles": canonical_smi,
+        "architecture": model_choice,
         "verification": verification_msg,
         "overall_cancer_activity_result": verdict_banner,
         "consensus": payload["consensus"],
@@ -491,6 +472,30 @@ def screen_compound(req: ScreenRequest, request: Request):
         "timestamp": actual_ts,
         "screened_at": actual_ts,
     }
+
+    session_obj = request.scope.get("session") or {}
+    session_user = session_obj.get("user") if isinstance(session_obj, dict) else None
+    if session_user and session_user.get("email") and req.record_history:
+        log_screening_result(
+            user_email=str(session_user["email"]).strip().lower(),
+            compound_name=resolved_name,
+            canonical_smiles=canonical_smi,
+            verdict="ACTIVE" if is_active else "INACTIVE",
+            consensus_confidence=payload["consensus_confidence"],
+            svm_conf=predictions.get("svm", {}).get("confidence"),
+            rf_conf=predictions.get("rf", {}).get("confidence"),
+            qsvm_conf=predictions.get("qsvm", {}).get("confidence"),
+            mw=props.get("molecular_weight"),
+            logp=props.get("alogp"),
+            tpsa=props.get("polar_surface_area"),
+            lipinski_compliant=bool(props.get("is_druglike", True)),
+            screened_at=actual_ts,
+            model_breakdown_json=json.dumps(predictions),
+            architecture=model_choice,
+            result_payload_json=json.dumps(response_payload),
+        )
+
+    return response_payload
 
 
 @router.get("/api/history")
@@ -540,7 +545,7 @@ def export_screening_csv_post(request: Request, req: Optional[CSVExportRequest] 
 
     if rows:
         fieldnames = [
-            "id", "compound_name", "canonical_smiles", "verdict", "consensus_confidence",
+            "id", "compound_name", "canonical_smiles", "architecture", "verdict", "consensus_confidence",
             "svm_conf", "rf_conf", "qsvm_conf", "mw", "logp", "tpsa", "lipinski_compliant", "screened_at"
         ]
         buf = io.StringIO()

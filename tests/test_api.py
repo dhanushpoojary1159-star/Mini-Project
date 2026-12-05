@@ -243,7 +243,15 @@ class TestApiModule(unittest.TestCase):
         self.assertIn("text/csv", csv_resp.media_type)
         self.assertIn("Bexarotene", csv_resp.body.decode("utf-8"))
 
-        # 5. Verify authenticated /api/me & /api/history contract (isolated SQLite temp path)
+        # 5. Verify presets replace raw CHEMBL IDs with Loperamide & Atropine
+        from api.routes import get_sample_molecules
+        samples = get_sample_molecules()["samples"]
+        self.assertIn("Loperamide", samples)
+        self.assertIn("Atropine", samples)
+        for key in samples:
+            self.assertFalse(key.upper().startswith("CHEMBL"), f"Unexpected raw CHEMBL key in presets: {key}")
+
+        # 6. Verify authenticated /api/me & /api/history contract
         auth_req = Request({
             "type": "http",
             "headers": [],

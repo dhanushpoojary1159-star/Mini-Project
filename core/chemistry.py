@@ -82,18 +82,18 @@ SAMPLE_MOLECULES = {
         "clinical_phase": 3,
         "true_activity": "Active"
     },
-    "CHEMBL42035": {
-        "smiles": "CC1(C)COC(c2ccc(C(=O)O)cc2)(C(C)(C)C)OC1",
-        "description": "Preclinical screening compound from ChEMBL anticancer evaluation dataset.",
-        "indication": "Preclinical Assay Compound",
-        "clinical_phase": 0,
+    "Loperamide": {
+        "smiles": "CN(C)C(=O)C(CCN1CCC(O)(c2ccc(Cl)cc2)CC1)(c1ccccc1)c1ccccc1",
+        "description": "Peripheral mu-opioid receptor agonist reference control with non-antineoplastic profile.",
+        "indication": "Non-Oncology GI Benchmark Control",
+        "clinical_phase": 4,
         "true_activity": "Inactive"
     },
-    "CHEMBL22036": {
-        "smiles": "Cc1ccc(S(=O)(=O)N2CCN(C(=O)c3ccccc3)CC2)cc1",
-        "description": "ChEMBL bioassay compound identified as inactive in cancer clinical validation.",
-        "indication": "Inactive Benchmark Control",
-        "clinical_phase": 0,
+    "Atropine": {
+        "smiles": "CN1C2CCC1CC(OC(=O)C(CO)c1ccccc1)C2",
+        "description": "Tropane alkaloid anticholinergic reference control used as non-cytotoxic baseline.",
+        "indication": "Non-Oncology Anticholinergic Control",
+        "clinical_phase": 4,
         "true_activity": "Inactive"
     }
 }
@@ -161,6 +161,9 @@ KNOWN_MOLECULES_REGISTRY: Dict[str, str] = {
     "lynparza": "O=C(c1cc(Cc2n[nH]c(=O)c3ccccc23)ccc1F)N1CCN(C(=O)C2CC2)CC1",
 
     # Dataset Inactive Controls & Common Chemicals
+    "loperamide": "CN(C)C(=O)C(CCN1CCC(O)(c2ccc(Cl)cc2)CC1)(c1ccccc1)c1ccccc1",
+    "imodium": "CN(C)C(=O)C(CCN1CCC(O)(c2ccc(Cl)cc2)CC1)(c1ccccc1)c1ccccc1",
+    "atropine": "CN1C2CCC1CC(OC(=O)C(CO)c1ccccc1)C2",
     "chembl42035": "CC1(C)COC(c2ccc(C(=O)O)cc2)(C(C)(C)C)OC1",
     "chembl22036": "Cc1ccc(S(=O)(=O)N2CCN(C(=O)c3ccccc3)CC2)cc1",
     "chembl22063": "CC1=C(C)OC(=O)C1=O",

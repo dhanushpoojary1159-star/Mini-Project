@@ -115,6 +115,9 @@ class TestDatabaseModule(unittest.TestCase):
         self.assertEqual(loaded, payload)
 
     def test_ist_timestamp_and_relogin_history_persistence(self):
+        from core.database import DEFAULT_DB_PATH
+        self.assertTrue(DEFAULT_DB_PATH.endswith("workstation.db"))
+
         ts_ist = format_ist_timestamp()
         self.assertTrue(ts_ist.endswith("IST"))
         upsert_user("persist@cec.edu", "Dr. Persist", db_path=self.db_path)
@@ -124,16 +127,33 @@ class TestDatabaseModule(unittest.TestCase):
             canonical_smiles="CC1=CC2=C(C=C1C(=C)C3=CC=C(C=C3)C(=O)O)C(C)(C)CCC2(C)C",
             verdict="ACTIVE",
             consensus_confidence=88.5,
+            architecture="all",
             model_breakdown_json='{"svm":{"prediction":"Active"}}',
+            result_payload_json='{"compound_name":"Bexarotene","consensus":"Active"}',
             screened_at=ts_ist,
             db_path=self.db_path,
         )
-        # Re-login / upsert must preserve existing screening logs and exact IST timestamp
+        log_screening_result(
+            user_email="persist@cec.edu",
+            compound_name="Loperamide",
+            canonical_smiles="CN(C)C(=O)C(CCN1CCC(O)(c2ccc(Cl)cc2)CC1)(c1ccccc1)c1ccccc1",
+            verdict="INACTIVE",
+            consensus_confidence=81.0,
+            architecture="qsvm",
+            model_breakdown_json='{"qsvm":{"prediction":"Inactive"}}',
+            result_payload_json='{"compound_name":"Loperamide","consensus":"Inactive"}',
+            screened_at=ts_ist,
+            db_path=self.db_path,
+        )
+        # Re-login / upsert must preserve all appended screening logs and exact IST timestamps
         upsert_user("PERSIST@cec.edu", "Dr. Persist Updated", db_path=self.db_path)
         week_stats = get_user_analytics("persist@cec.edu", "week", db_path=self.db_path)
-        self.assertEqual(week_stats["total_screened"], 1)
+        self.assertEqual(week_stats["total_screened"], 2)
+        self.assertEqual(week_stats["records"][0]["compound_name"], "Loperamide")
+        self.assertEqual(week_stats["records"][1]["compound_name"], "Bexarotene")
+        self.assertEqual(week_stats["records"][0]["architecture"], "qsvm")
         self.assertEqual(week_stats["records"][0]["screened_at"], ts_ist)
-        self.assertEqual(week_stats["records"][0]["model_breakdown_json"], '{"svm":{"prediction":"Active"}}')
+        self.assertIn("Loperamide", week_stats["records"][0]["result_payload_json"])
 
 
 if __name__ == "__main__":
