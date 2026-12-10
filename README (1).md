@@ -122,7 +122,7 @@ Use one shared GitHub repository from day one. Commit small and often; never com
 
 ## 7. Technical plan
 
-### 7.1 Data (ChEMBL)
+### 7.1 Data(ChEMBL)
 - Choose **one** cancer target or cell-line assay (for example EGFR). Mixed assays give noisy labels.
 - Keep IC50 values in nM and convert: `pIC50 = 9 - log10(IC50_nM)`.
 - Proposed labelling rule (confirm and document):
@@ -153,11 +153,11 @@ def featurize(smiles, n_bits=1024):
 - Fix a random seed and save split indices so every model uses the same data.
 
 ### 7.4 Classical models
-- SVM (RBF kernel) and Random Forest.
+- SVM(RBF kernel) and Random Forest.
 - Handle imbalance with `class_weight="balanced"` if needed.
 - Report accuracy, precision, recall, F1, ROC-AUC, confusion matrix.
 
-### 7.5 Quantum model (QSVM)
+### 7.5 (QSVM) Quantum model
 - Fingerprints are too wide for a simulated circuit. Reduce with PCA to 4 to 8 features.
 - Subsample to roughly 200 to 500 training molecules (kernel matrix simulation is expensive).
 - Use `FidelityQuantumKernel` with `ZZFeatureMap`, then `SVC(kernel="precomputed")` or Qiskit `QSVC`.
