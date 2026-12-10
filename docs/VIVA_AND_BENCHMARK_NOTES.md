@@ -10,7 +10,7 @@
 ---
 
 ## Table of Contents
-1. [Core Architectural Specifications (At a Glance)](#1-core-architectural-specifications-at-a-glance)
+1. [Core Architectural Specifications ](#1-core-architectural-specifications-at-a-glance)
 2. [Exact QSVM Qubit Count & PCA Dimensionality Reduction](#2-exact-qsvm-qubit-count--pca-dimensionality-reduction)
 3. [The NISQ Compression Bottleneck: Why QSVM (60%) vs Classical SVM (96%)](#3-the-nisq-compression-bottleneck-why-qsvm-60-vs-classical-svm-96)
 4. [ChEMBL Target IDs & Bioactivity Ground Truth Thresholds](#4-chembl-target-ids--bioactivity-ground-truth-thresholds)
@@ -23,7 +23,7 @@
 
 ## 1. Core Architectural Specifications (At a Glance)
 
-| Parameter / Feature | Classical SVM | Random Forest | Quantum SVM (QSVM) |
+| Parameter / Feature | Classical SVM | Random Forest | (QSVM) Quantum SVM  |
 | :--- | :--- | :--- | :--- |
 | **Qubit Register** | N/A (Classical) | N/A (Classical) | **4 Qubits** (`default.qubit` via PennyLane) |
 | **Input Representation** | 2048-bit Morgan Fingerprint | 2048-bit Morgan Fingerprint | 4 PCA components from Morgan FP ($2048 \to 4$) |
@@ -49,7 +49,7 @@ Small molecules are input as SMILES strings (Simplified Molecular Input Line Ent
    Each bit indicates the presence or absence of specific circular atomic neighborhoods up to 4 bonds in diameter.
 
 ### 2.2 The $2048 \to 4$ PCA Dimensionality Reduction
-Current Noisy Intermediate-Scale Quantum (NISQ) quantum simulators and physical quantum hardware are constrained by qubit counts and coherence times. An $n$-qubit quantum feature map requires $n$ continuous input parameters.
+Current (NISQ) Noisy Intermediate-Scale Quantum (NISQ) quantum simulators and physical quantum hardware are constrained by qubit counts and coherence times. An $n$-qubit quantum feature map requires $n$ continuous input parameters.
 
 To map the 2048-bit sparse vector into a 4-qubit quantum register:
 1. **Principal Component Analysis (PCA):**
